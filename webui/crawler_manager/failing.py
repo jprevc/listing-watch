@@ -8,6 +8,7 @@ from __future__ import annotations
 import logging
 from datetime import datetime
 
+import sentry_sdk
 from django.utils import timezone
 
 from listing_watch import registry
@@ -20,18 +21,19 @@ logger = logging.getLogger(__name__)
 FAILING_AFTER = 3
 
 
-def update_failing(query: Query, run: CrawlRun) -> None:
+def update_failing(query: Query, run: CrawlRun, crawl_error: Exception | None = None) -> None:
     """
     Updates whether the Query is Failing after its `run` finished (and was saved), sending the alert
-    when it becomes Failing and the recovery message when it stops being Failing.
+    when it becomes Failing and the recovery message when it stops being Failing. `crawl_error` is the
+    run's exception, if any; only its class is reported.
     """
     if run.status == CrawlRun.Status.FAILED:
-        _on_failed(query, run)
+        _on_failed(query, run, crawl_error)
     elif run.status == CrawlRun.Status.SUCCESS:
         _on_success(query, run)
 
 
-def _on_failed(query: Query, run: CrawlRun) -> None:
+def _on_failed(query: Query, run: CrawlRun, crawl_error: Exception | None) -> None:
     since = _streak_start(query)
     if since is None:
         return
@@ -40,12 +42,26 @@ def _on_failed(query: Query, run: CrawlRun) -> None:
     if not Query.objects.filter(pk=query.pk, failing_since__isnull=True).update(failing_since=since):
         return
     query.failing_since = since
+    _report(query, crawl_error)
     _send(
         query,
         f"{query.name} is failing",
         f"The last {FAILING_AFTER} runs of {query.name} failed. It has been failing since {_format(since)}."
         f"\n\nLatest error:\n{run.error_message}",
     )
+
+
+def _report(query: Query, crawl_error: Exception | None) -> None:
+    """
+    Logs one ERROR (an error-reporting event), grouped by Spider and error class so that Queries on one
+    broken Spider are one issue. Nothing personal: no Query name, URL or search terms.
+    """
+    error_class = type(crawl_error).__name__ if crawl_error is not None else "unknown"
+    with sentry_sdk.new_scope() as scope:
+        scope.fingerprint = ["query-failing", query.spider_name, error_class]
+        scope.set_tag("spider", query.spider_name)
+        scope.set_tag("error_class", error_class)
+        logger.error("A Query became Failing: Spider %s, latest error %s", query.spider_name, error_class)
 
 
 def _on_success(query: Query, run: CrawlRun) -> None:

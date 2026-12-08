@@ -1,0 +1,53 @@
+import logging
+
+import pytest
+import sentry_sdk
+from sentry_sdk.transport import Transport
+
+from webui.error_reporting import init_error_reporting
+
+
+class _Capture(Transport):
+    events: list[dict] = []
+
+    def capture_envelope(self, envelope) -> None:
+        for item in envelope.items:
+            if item.headers.get("type") == "event":
+                self.events.append(item.payload.json)
+
+
+@pytest.fixture(name="events")
+def events_fixture(monkeypatch: pytest.MonkeyPatch):
+    _Capture.events = []
+    monkeypatch.setenv("SENTRY_DSN", "https://key@example.invalid/1")
+    assert init_error_reporting(transport=_Capture())
+    yield _Capture.events
+    sentry_sdk.get_client().close()
+    sentry_sdk.init(dsn="")  # back to a disabled client (an empty dsn ignores the env)
+
+
+def test_does_not_initialise_without_a_dsn(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls: list[tuple] = []
+    monkeypatch.setattr(sentry_sdk, "init", lambda *a, **k: calls.append((a, k)))
+    monkeypatch.delenv("SENTRY_DSN", raising=False)
+    assert init_error_reporting() is False
+    assert not calls
+
+
+def test_empty_dsn_does_not_initialise(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(sentry_sdk, "init", lambda *a, **k: pytest.fail("initialised"))
+    monkeypatch.setenv("SENTRY_DSN", "")
+    assert init_error_reporting() is False
+
+
+def test_only_errors_become_events_and_options_come_from_the_environment(events, monkeypatch) -> None:
+    logger = logging.getLogger("x")
+    logger.warning("just a warning")
+    logger.error("an error")
+    sentry_sdk.flush()
+    assert [e["message"] if "message" in e else e["logentry"]["message"] for e in events] == ["an error"]
+    options = sentry_sdk.get_client().options
+    assert options["environment"] == "production"
+    assert options["send_default_pii"] is False
+    assert options["include_local_variables"] is False
+    assert options["max_request_body_size"] == "never"

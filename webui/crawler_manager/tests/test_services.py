@@ -1,13 +1,18 @@
 import contextlib
+import json
+import logging
 import threading
 
 import pytest
+import sentry_sdk
+from sentry_sdk.transport import Transport
 
 from crawler_manager import services
 from crawler_manager.models import CrawlRun, FoundItem, NotificationProfile, Query, QueryNotificationConfig
 from listing_watch.config_field import ConfigField
 from listing_watch.notificators import Notificator
 from listing_watch.spiders import Spider
+from webui.error_reporting import init_error_reporting
 
 pytestmark = pytest.mark.django_db
 
@@ -282,3 +287,56 @@ def test_run_query_alerts_when_an_unavailable_query_becomes_failing(query: Query
 
     assert [subject for subject, _ in sent] == ["test_query is failing"]
     assert sent[0][1].endswith("Latest error:\nNo installed Plugin provides a Spider named 'cars'.")
+
+
+def test_a_failed_run_logs_a_warning_with_the_traceback_not_an_error(query: Query, installed_plugins, caplog) -> None:
+    class _ExplodingSpider(_FakeSpider):
+        def run(self, max_pages=None, should_stop=None):
+            raise TimeoutError("slow site")
+
+    installed_plugins(spiders={"cars": _ExplodingSpider})
+
+    services.run_query(query)
+
+    records = [r for r in caplog.records if r.getMessage().startswith("Query run failed")]
+    assert [r.levelno for r in records] == [logging.WARNING]
+    assert records[0].exc_info is not None
+
+
+class _CapturingTransport(Transport):
+    events: list[dict] = []
+
+    def capture_envelope(self, envelope) -> None:
+        for item in envelope.items:
+            if item.headers.get("type") == "event":
+                self.events.append(item.payload.json)
+
+
+def test_a_query_becoming_failing_reports_one_error_grouped_by_spider_and_error_class_without_personal_data(
+    installed_plugins, monkeypatch
+) -> None:
+    class _TimingOutSpider(_FakeSpider):
+        def run(self, max_pages=None, should_stop=None):
+            raise TimeoutError("slow site")
+
+    installed_plugins(spiders={"cars": _TimingOutSpider})
+    _CapturingTransport.events = []
+    monkeypatch.setenv("SENTRY_DSN", "https://key@example.invalid/1")
+    assert init_error_reporting(transport=_CapturingTransport())
+    try:
+        for name, url in [("alice cars", "https://alice.example/x?q=secret"), ("bob cars", "https://bob.example/y")]:
+            query = Query.objects.create(name=name, spider_name="cars", url=url)
+            for _ in range(3):
+                services.run_query(query)
+        sentry_sdk.flush()
+    finally:
+        sentry_sdk.get_client().close()
+        sentry_sdk.init(dsn="")
+
+    events = _CapturingTransport.events
+    assert len(events) == 2  # one per Query that became Failing; the earlier WARNINGs are not events
+    assert {tuple(e["fingerprint"]) for e in events} == {("query-failing", "cars", "TimeoutError")}
+    assert all(e["tags"]["spider"] == "cars" and e["tags"]["error_class"] == "TimeoutError" for e in events)
+    serialized = json.dumps(events)
+    for personal in ("alice", "bob", "secret", "example.com", "slow site"):
+        assert personal not in serialized

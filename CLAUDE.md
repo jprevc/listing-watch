@@ -11,3 +11,7 @@ Default five canonical labels (`needs-triage`, `needs-info`, `ready-for-agent`, 
 ### Domain docs
 
 Single-context layout: `CONTEXT.md` + `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+
+### Checks
+
+The checks CI runs (`.github/workflows/main.yml`): `uv run pytest`, `uv run mypy listing_watch` and `uv run pylint listing_watch tests`. While iterating, run single test files (`uv run pytest tests/<file> --no-cov`).

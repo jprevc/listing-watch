@@ -150,3 +150,9 @@ SCHEDULER_AUTOSTART = False
 LOGIN_URL = "login"
 LOGIN_REDIRECT_URL = "/"
 LOGOUT_REDIRECT_URL = "login"
+
+
+# Error reporting: only when SENTRY_DSN is set. See README.
+from webui.error_reporting import init_error_reporting  # noqa: E402  # pylint: disable=wrong-import-position
+
+init_error_reporting()

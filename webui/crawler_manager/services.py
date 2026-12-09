@@ -150,7 +150,8 @@ def run_query(
             run.new_items_count = len(new_items)
         except Exception as exc:  # pylint: disable=broad-except
             crawl_error = exc
-            logger.exception("Query run failed for %s", query)
+            # One failure is usually the outside site, not our code: not an event. Becoming Failing is.
+            logger.warning("Query run failed for %s", query, exc_info=True)
         stop_requested = should_stop()
 
     # A stopped run still keeps (and delivers) whatever was found up to that point.
@@ -171,7 +172,7 @@ def run_query(
 
     # After the save, so this run is part of the history it counts. Nothing here changes the run.
     try:
-        update_failing(query, run)
+        update_failing(query, run, crawl_error)
     except Exception:  # pylint: disable=broad-except
         logger.exception("Updating whether %s is Failing failed", query)
 

@@ -6,8 +6,11 @@
   with the latest error, and one "working again" message once a run's crawl succeeds.
 - A self-contained demo (`docker compose up --build`): a fake classifieds site, a demo Spider Plugin
   that crawls it, and a local ntfy server for the notifications.
+- Errors are reported to a Sentry-compatible server (e.g. GlitchTip) when `SENTRY_DSN` is set. A Query
+  becoming Failing is one event grouped by Spider and error class, without the Query's name or URL.
 
 ### Changed
+- A single failed run is logged as a warning instead of an error.
 - Each Item's Delivery is now tracked per Notification Profile: if a Notification Profile fails to send (or is Unavailable),
   its Items are sent with the Query's next run instead of being lost, for up to 7 days after they
   were found. A failed send no longer fails the run; the run history shows the pending count and

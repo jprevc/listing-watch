@@ -148,6 +148,20 @@ Each Notificator is set up once as a reusable **Notification Profile** under "No
 attached to any Query. Mark a profile as default for its type to have it pre-selected whenever you add a
 Query. Profiles are private to the account that created them.
 
+## Error reporting
+
+Set `SENTRY_DSN` to send errors to a Sentry-compatible server such as a self-hosted GlitchTip. Without it
+nothing is reported.
+
+| Variable | Meaning |
+| --- | --- |
+| `SENTRY_DSN` | The server's DSN. Reporting is on only when this is non-empty. |
+| `SENTRY_ENVIRONMENT` | Environment name. Default `production`. |
+| `SENTRY_RELEASE` | Release name. Default: the installed `listing_watch` version. |
+
+Only ERROR logs become events. One failed run logs a WARNING, since it is usually the outside site; a Query
+becoming Failing is one ERROR, grouped by Spider and error class, with no Query name, URL or search terms.
+
 ## Running without Docker
 
 ```bash

@@ -16,6 +16,7 @@ from django.dispatch import receiver
 from django.utils import timezone
 
 from listing_watch import registry
+from listing_watch.messages import render_message
 
 from crawler_manager.models import Delivery, FoundItem, Query, QueryNotificationConfig
 
@@ -75,11 +76,10 @@ def deliver(query: Query, new_items: list[FoundItem]) -> DeliveryOutcome:
             deliveries = list(claimed.select_related("item").order_by("item__first_seen_at", "item__pk"))
             if not deliveries:
                 continue
-            # The Core, not the Spider, names the Query: an Item only has to carry a title and a URL,
-            # but Notificators group Items under a "Query: ..." header read from each Item's `query`.
-            items = [{**delivery.item.payload, "query": query.name} for delivery in deliveries]
+            items = [delivery.item.payload for delivery in deliveries]
+            message = render_message(query.name, items, attachment.message_body_format)
             notificator = registry.installed().get_notificator(profile.notificator_name)(profile.config)
-            notificator.send_items(f"{query.name} news", items, attachment.message_body_format)
+            notificator.send_text(f"{query.name} news", message)
         except Exception as exc:  # pylint: disable=broad-except
             logger.exception("Notification Profile %s failed to send %s's Items", profile, query)
             errors[str(profile)] = str(exc)

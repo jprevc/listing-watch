@@ -1,6 +1,11 @@
 # Change Log
 
 ## [Unreleased]
+### Breaking (Plugin interface, 5.0.0)
+- `Notificator.send_items` and `Notificator._format_item` are removed. The Core renders each Query's
+  message and calls `send_text(subject, message)`, so a Notificator only implements `send_text`.
+  Notificators no longer receive Items. `{query}` still works in message formats.
+
 ### Added
 - A Query whose crawl fails on 3 runs in a row is Failing: its Notification Profiles get one alert
   with the latest error, and one "working again" message once a run's crawl succeeds.

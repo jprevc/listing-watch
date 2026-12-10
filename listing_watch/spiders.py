@@ -16,8 +16,8 @@ SpiderItem = dict[str, str]
 # Keys every Item a Spider returns must have, and so every Spider must declare in `item_fields`.
 REQUIRED_ITEM_FIELDS = ("title", "url")
 
-# Fields every Item has, whatever its Spider declares: the required fields, plus `query`, which the
-# Core sets to the Query's name before notifying (see crawler_manager.delivery in the web UI).
+# Fields available in message formats whatever the Spider declares: the required fields, plus
+# `query`, which the Core supplies from the Query's name while rendering (see listing_watch.messages).
 GUARANTEED_ITEM_FIELDS = ("query", *REQUIRED_ITEM_FIELDS)
 
 class Spider(ABC):

@@ -3,23 +3,15 @@ Seeds the demo: a `demo` account with two Queries on the Demo Market (every new 
 and bargains only, every 5 minutes), and an ntfy Notification Profile attached to both.
 Safe to run on every start: anything already there is kept.
 
-Run from the web UI's directory, after migrating: `python /demo/seed_demo.py`.
+Run inside the configured Django environment, after migrating: `python manage.py shell < /demo/seed_demo.py`.
 """
 
 from __future__ import annotations
 
 import os
-import sys
 
-import django
-
-sys.path.insert(0, os.getcwd())
-os.environ.setdefault("DJANGO_SETTINGS_MODULE", "webui.settings")
-django.setup()
-
-# pylint: disable=wrong-import-position
-from crawler_manager.models import NotificationProfile, Query, QueryNotificationConfig  # noqa: E402
-from django.contrib.auth import get_user_model  # noqa: E402
+from crawler_manager.models import NotificationProfile, Query, QueryNotificationConfig
+from django.contrib.auth import get_user_model
 
 MARKET_URL = os.environ.get("DEMO_MARKET_URL", "http://market.demo.test:8001/")
 NTFY_SERVER = os.environ.get("DEMO_NTFY_SERVER", "http://ntfy.demo.test")
@@ -63,6 +55,5 @@ def seed() -> None:
         )
 
 
-if __name__ == "__main__":
-    seed()
-    print("Demo seeded: sign in as demo / demo.")
+seed()
+print("Demo seeded: sign in as demo / demo.")

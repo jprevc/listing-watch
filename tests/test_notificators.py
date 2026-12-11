@@ -243,3 +243,16 @@ def test_send_items_renders_a_field_the_item_lacks_as_empty(
     assert smtp_mock.simulated_messages[0] == (
         b"Subject: subject\n\nQuery: q1\n\nTitle: a\nURL: https://example.com/a\nPrice:"
     )
+
+
+def test_pushover_send_text_splits_long_message_and_repeats_query_header(
+    pushover_notificator: notificators.PushoverNotificator, session_mock: HttpsSessionMock
+) -> None:
+    """
+    A Query's message longer than Pushover's 1024-char limit is split at the blank lines between
+    Item blocks, and each part carries its own "Query: ..." header.
+    """
+    message = f"Query: q1\n\n{'a' * 600}\n\n{'b' * 600}"
+    pushover_notificator.send_text("subject", message)
+
+    assert session_mock.simulated_messages == [f"Query: q1\n\n{'a' * 600}", f"Query: q1\n\n{'b' * 600}"]

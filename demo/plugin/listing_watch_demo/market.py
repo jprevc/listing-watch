@@ -6,15 +6,16 @@ a page, so the demo Spider has pagination to follow and new Items to find on eac
 
 Run it with `python -m listing_watch_demo.market`.
 """
+
 from __future__ import annotations
 
 import argparse
 import html
 import os
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from typing import Callable
 from urllib.parse import parse_qs, urlsplit
 
 PAGE_SIZE = 5
@@ -29,7 +30,7 @@ CATALOG = [
     ("Kids' balance bike", 40, "Koper"),
     ("Espresso machine, dual boiler", 780, "Ljubljana"),
     ("Hiking boots, size 43, worn twice", 85, "Novo Mesto"),
-    ("27\" 1440p monitor", 180, "Velenje"),
+    ('27" 1440p monitor', 180, "Velenje"),
     ("Vintage turntable, serviced", 210, "Ptuj"),
     ("Camping tent for 3, with footprint", 95, "Bled"),
     ("Electric scooter, 25 km range", 310, "Ljubljana"),
@@ -163,11 +164,14 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n", maxsplit=1)[0].strip())
     parser.add_argument("--port", type=int, default=8001)
     parser.add_argument(
-        "--interval", type=float, default=float(os.environ.get("DEMO_MARKET_INTERVAL", "120")),
+        "--interval",
+        type=float,
+        default=float(os.environ.get("DEMO_MARKET_INTERVAL", "120")),
         help="Seconds between new listings.",
     )
     parser.add_argument(
-        "--base-url", default=os.environ.get("DEMO_MARKET_BASE_URL", "http://localhost:8001"),
+        "--base-url",
+        default=os.environ.get("DEMO_MARKET_BASE_URL", "http://localhost:8001"),
         help="Where a browser reaches this site; listing links point here.",
     )
     args = parser.parse_args()

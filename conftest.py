@@ -1,9 +1,10 @@
 """
 Shared fixtures for the listing_watch and web UI test suites.
 """
+
 from __future__ import annotations
 
-from typing import Callable, Mapping
+from collections.abc import Callable, Mapping
 
 import pytest
 

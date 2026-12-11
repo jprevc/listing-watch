@@ -87,11 +87,7 @@ DATABASES = {
             # (retries instead of failing immediately) is Django's own documented pairing for
             # this exact multi-writer scenario.
             "transaction_mode": "IMMEDIATE",
-            "init_command": (
-                "PRAGMA journal_mode=WAL;"
-                "PRAGMA synchronous=NORMAL;"
-                "PRAGMA busy_timeout=30000;"
-            ),
+            "init_command": "PRAGMA journal_mode=WAL;PRAGMA synchronous=NORMAL;PRAGMA busy_timeout=30000;",
         },
     }
 }

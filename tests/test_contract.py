@@ -1,10 +1,13 @@
 """
 Tests for the Plugin contract-test helper, using deliberately broken fake Plugins.
 """
+
+# pylint: disable=duplicate-code
 from __future__ import annotations
 
 import subprocess
 import sys
+from collections.abc import Callable
 from typing import Any
 
 import pytest
@@ -12,8 +15,13 @@ import pytest
 from listing_watch import contract, registry
 from listing_watch.config_field import ConfigField
 from listing_watch.spiders import Spider
-from tests.mocks import FakeCarsSpider, FakePigeonNotificator, notificator_entry_point, spider_entry_point
-from tests.mocks import FakeEntryPoint
+from tests.mocks import (
+    FakeCarsSpider,
+    FakeEntryPoint,
+    FakePigeonNotificator,
+    notificator_entry_point,
+    spider_entry_point,
+)
 
 
 def _violations(*entry_points: FakeEntryPoint) -> str:
@@ -44,7 +52,9 @@ def test_an_entry_point_that_fails_to_load_is_a_violation() -> None:
         pytest.param(spider_entry_point("cars", len), "doesn't subclass Spider", id="not-a-class"),
     ],
 )
-def test_a_class_that_doesnt_subclass_its_groups_base_is_a_violation(entry_point, expected) -> None:
+def test_a_class_that_doesnt_subclass_its_groups_base_is_a_violation(
+    entry_point: FakeEntryPoint, expected: str
+) -> None:
     message = _violations(entry_point)
 
     assert f"entry point '{entry_point.name}'" in message
@@ -95,7 +105,9 @@ def _with_config_fields(base: type, *config_fields: Any) -> type:
         ),
     ],
 )
-def test_malformed_config_fields_are_violations(make_ep, base, config_fields, expected) -> None:
+def test_malformed_config_fields_are_violations(
+    make_ep: Callable[..., FakeEntryPoint], base: Any, config_fields: tuple[Any, ...], expected: str
+) -> None:
     message = _violations(make_ep(base.name, _with_config_fields(base, *config_fields)))
 
     assert f"entry point '{base.name}'" in message
@@ -121,7 +133,9 @@ def test_well_formed_config_fields_pass() -> None:
         pytest.param((), "'title', 'url'", id="none-declared"),
     ],
 )
-def test_a_spider_whose_item_fields_lack_title_or_url_is_a_violation(item_fields, missing) -> None:
+def test_a_spider_whose_item_fields_lack_title_or_url_is_a_violation(
+    item_fields: tuple[str, ...], missing: str
+) -> None:
     spider = type("UndeclaredSpider", (FakeCarsSpider,), {"item_fields": item_fields})
 
     message = _violations(spider_entry_point("cars", spider))

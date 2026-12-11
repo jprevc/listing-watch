@@ -6,13 +6,13 @@ import threading
 import pytest
 import sentry_sdk
 from sentry_sdk.transport import Transport
+from webui.error_reporting import init_error_reporting
 
 from crawler_manager import services
 from crawler_manager.models import CrawlRun, FoundItem, NotificationProfile, Query, QueryNotificationConfig
 from listing_watch.config_field import ConfigField
 from listing_watch.notificators import Notificator
 from listing_watch.spiders import Spider
-from webui.error_reporting import init_error_reporting
 
 pytestmark = pytest.mark.django_db
 

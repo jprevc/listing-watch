@@ -1,9 +1,11 @@
 """
 Tests for the plugin registry, using fake entry-point objects in place of installed Plugins.
 """
+
 from __future__ import annotations
 
 import importlib.metadata
+from collections.abc import Callable
 
 import pytest
 
@@ -21,7 +23,7 @@ from tests.mocks import (
 class _BikesSpider(Spider):
     name = "bikes"
 
-    def run(self, max_pages=None, should_stop=None) -> list[SpiderItem]:
+    def run(self, max_pages: int | None = None, should_stop: Callable[[], bool] | None = None) -> list[SpiderItem]:
         return []
 
 
@@ -71,7 +73,7 @@ def test_entry_points_from_other_groups_are_ignored() -> None:
         pytest.param(notificator_entry_point, id="notificators"),
     ],
 )
-def test_duplicate_name_is_an_error_naming_both_plugins(make_ep) -> None:
+def test_duplicate_name_is_an_error_naming_both_plugins(make_ep: Callable[..., FakeEntryPoint]) -> None:
     with pytest.raises(registry.DuplicatePluginNameError) as exc_info:
         registry.Registry.from_entry_points(
             [make_ep("dupe", FakeCarsSpider, plugin="plugin-one"), make_ep("dupe", _BikesSpider, plugin="plugin-two")]

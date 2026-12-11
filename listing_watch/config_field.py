@@ -4,6 +4,7 @@ The Config Field type: one setting a Spider or Notificator needs from the user.
 Spiders and Notificators declare a sequence of these, and the Core renders each one as a form
 input. Deliberately framework-free, so Plugins can depend on it without pulling in Django.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass

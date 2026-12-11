@@ -2,6 +2,7 @@
 Contains various mock classes which can be used in tests.
 """
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from types import SimpleNamespace
 from typing import Any
@@ -17,7 +18,7 @@ class FakeCarsSpider(Spider):
     name = "cars"
     item_fields = ("title", "url", "mileage")
 
-    def run(self, max_pages=None, should_stop=None) -> list[SpiderItem]:
+    def run(self, max_pages: int | None = None, should_stop: Callable[[], bool] | None = None) -> list[SpiderItem]:
         return []
 
 

@@ -4,11 +4,12 @@ The demo Spider: crawls the Demo Market (see `market`) and returns its listings 
 Standard library only, so it doubles as a minimal example of a Spider Plugin: subclass `Spider`, set
 `name`, declare `item_fields` and `config_fields`, and implement `run()`.
 """
+
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from html.parser import HTMLParser
-from typing import Callable
 from urllib.parse import urljoin
 from urllib.request import urlopen
 
@@ -63,9 +64,7 @@ class DemoMarketSpider(Spider):
         ),
     )
 
-    def run(
-        self, max_pages: int | None = None, should_stop: Callable[[], bool] | None = None
-    ) -> list[SpiderItem]:
+    def run(self, max_pages: int | None = None, should_stop: Callable[[], bool] | None = None) -> list[SpiderItem]:
         max_price = _price_value(self.config.get("max_price", ""))
         items: list[SpiderItem] = []
         page_url: str | None = self.url

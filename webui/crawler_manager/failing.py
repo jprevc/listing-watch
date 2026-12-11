@@ -11,9 +11,8 @@ from datetime import datetime
 import sentry_sdk
 from django.utils import timezone
 
-from listing_watch import registry
-
 from crawler_manager.models import CrawlRun, Query
+from listing_watch import registry
 
 logger = logging.getLogger(__name__)
 

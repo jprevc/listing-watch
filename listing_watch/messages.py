@@ -5,7 +5,7 @@ Notificators only ever send text.
 
 from __future__ import annotations
 
-from typing import Mapping, Sequence
+from collections.abc import Mapping, Sequence
 
 
 class _EmptyForMissing(dict[str, str]):

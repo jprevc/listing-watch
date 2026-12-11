@@ -1,6 +1,7 @@
 """
 Tests for rendering a Query's notification message.
 """
+
 from __future__ import annotations
 
 from listing_watch.messages import render_message

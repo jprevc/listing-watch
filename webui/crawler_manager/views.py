@@ -7,12 +7,18 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods, require_POST
 
-from listing_watch import registry
-
 from crawler_manager import scheduling
 from crawler_manager.forms import NotificationProfileForm, QueryForm, query_notification_formset_class
-from crawler_manager.models import DEFAULT_MESSAGE_BODY_FORMAT, CrawlRun, FoundItem, NotificationProfile, Query
+from crawler_manager.models import (
+    DEFAULT_MESSAGE_BODY_FORMAT,
+    CrawlRun,
+    FoundItem,
+    NotificationProfile,
+    Query,
+    QueryNotificationConfig,
+)
 from crawler_manager.registry import available_spider_choices, spider_item_fields
+from listing_watch import registry
 
 PAGE_SIZE = 25
 
@@ -48,7 +54,7 @@ def _visible_profiles(request):
 def _render_unavailable(request, template_name: str, form, context: dict) -> HttpResponse:
     """
     The edit page of an Unavailable Query or Notification Profile (`form`'s instance): the form is
-    read-only (see ConfigFieldsMixin), with the reason shown, and nothing is ever saved -- its stored
+    read-only (see ConfigFieldsForm), with the reason shown, and nothing is ever saved -- its stored
     config belongs to a component that isn't installed. A POST gets 409 Conflict.
     """
     return render(
@@ -281,7 +287,13 @@ def profile_delete(request, pk):
     try:
         profile.delete()
     except ProtectedError as exc:
-        query_names = sorted({attachment.query.name for attachment in exc.protected_objects})
+        query_names = sorted(
+            {
+                attachment.query.name
+                for attachment in exc.protected_objects
+                if isinstance(attachment, QueryNotificationConfig)
+            }
+        )
         messages.error(
             request,
             f"Can't delete '{profile.name}' -- still used by: {', '.join(query_names)}. "

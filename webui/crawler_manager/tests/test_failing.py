@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, timezone as dt_timezone
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
@@ -8,7 +8,7 @@ from listing_watch.notificators import Notificator
 
 pytestmark = pytest.mark.django_db
 
-START = datetime(2026, 10, 1, 8, 0, tzinfo=dt_timezone.utc)
+START = datetime(2026, 10, 1, 8, 0, tzinfo=UTC)
 
 
 class _Pigeon(Notificator):

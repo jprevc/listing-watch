@@ -141,7 +141,7 @@ Notificators also come from Plugins. The Docker image includes
 install, add it next to the Core:
 
 ```bash
-uv pip install "listing-watch-notificators>=1,<2"
+uv pip install "listing-watch-notificators>=2,<3"
 ```
 
 Each Notificator is set up once as a reusable **Notification Profile** under "Notification profiles", then
@@ -166,7 +166,7 @@ becoming Failing is one ERROR, grouped by Spider and error class, with no Query 
 
 ```bash
 uv sync --group web --group dev
-uv pip install "listing-watch-notificators>=1,<2"   # Notificators come from a Plugin
+uv pip install "listing-watch-notificators>=2,<3"   # Notificators come from a Plugin
 uv pip install <your Spider Plugin>                  # and so do Spiders, e.g. ./demo/plugin
 cd webui
 python manage.py migrate

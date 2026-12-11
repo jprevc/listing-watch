@@ -12,7 +12,9 @@ from typing import cast
 import requests
 
 from listing_watch.config_field import ConfigField
-from listing_watch.notificators import Notificator, NotificatorItem
+from listing_watch.notificators import Notificator
+
+_PUSHOVER_LIMIT = 1024
 
 
 class EmailNotificator(Notificator):
@@ -103,12 +105,47 @@ class PushoverNotificator(Notificator):
 
     def send_text(self, subject: str, message: str) -> None:
         """
-        Sends a pushover notification.
+        Sends a pushover notification, split into several if it exceeds Pushover's limit.
 
         :param subject: Subject of push notification.
         :param message: Push notification message.
         """
-        self._post_message(subject, message, url=None)
+        for part in self._split_message(message):
+            self._post_message(subject, part, url=None)
+
+    @staticmethod
+    def _split_message(message: str) -> list[str]:
+        """
+        Splits a message into parts of at most 1024 characters (Pushover's limit).
+
+        The message is split at blank lines between blocks, packing blocks greedily. Each part
+        is a standalone push notification, so it starts with the "Query: ..." header of the
+        Query active where it begins; a new Query always starts a new part. A single block longer than the limit is cut.
+
+        :param message: Full message.
+        :return: Message parts.
+        """
+        if len(message) <= _PUSHOVER_LIMIT:
+            return [message]
+
+        parts: list[str] = []
+        current = ""
+        header: str | None = None
+        has_body = False  # whether `current` holds more than just a Query header
+        for block in message.split("\n\n"):
+            is_header = block.startswith("Query: ")
+            if is_header:
+                header = block
+            candidate = f"{current}\n\n{block}" if current else block
+            if has_body and (is_header or len(candidate) > _PUSHOVER_LIMIT):
+                parts.append(current[:_PUSHOVER_LIMIT])
+                current = block if is_header or header is None else f"{header}\n\n{block}"
+                has_body = not is_header and header is not None
+            else:
+                current = candidate
+                has_body = has_body or not is_header
+        parts.append(current[:_PUSHOVER_LIMIT])
+        return parts
 
     def _post_message(self, subject: str, message: str, url: str | None) -> None:
         session = self._open_session()
@@ -129,38 +166,6 @@ class PushoverNotificator(Notificator):
                 data=payload,
                 headers={"User-Agent": "Python"},
             )
-
-    def send_items(
-        self,
-        subject: str,
-        items: list[NotificatorItem],
-        item_format: str,
-    ) -> None:
-        # pushover messages are limited to 1024 characters. Items need to be divided into
-        # separate text blocks and sent separately if text would exceed that limit. Each
-        # resulting message is its own standalone push notification, so it always carries its
-        # own "Query: ..." header for the query active where it starts, even if that query was
-        # already headed in the previous (now-flushed) message.
-        temp_message = ""
-        temp_query: str | None = None
-        for item in items:
-            query = item["query"]
-            piece = self._format_item(item, item_format, include_header=not temp_message or query != temp_query)
-            candidate = f"{temp_message}\n\n{piece}" if temp_message else piece
-
-            if temp_message and len(candidate) > 1024:
-                # if message together with new item exceeds character limit, send it without new item
-                self.send_text(subject, temp_message)
-
-                # current item's text will be sent in the next message, with its own header
-                temp_message = self._format_item(item, item_format, include_header=True)
-            else:
-                temp_message = candidate
-
-            temp_query = query
-
-        # send 'leftover' text
-        self.send_text(subject, temp_message)
 
 
 class NtfyNotificator(Notificator):

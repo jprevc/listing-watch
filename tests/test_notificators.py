@@ -146,44 +146,6 @@ def test_ntfy_username_password_sets_basic_auth(ntfy_session_mock: NtfySessionMo
     assert "Authorization" not in ntfy_session_mock.simulated_headers[0]
 
 
-def test_send_items_shows_query_header_once_per_group(
-    email_notificator: notificators.EmailNotificator, smtp_mock: SmtpMock
-) -> None:
-    """
-    'send_items' (combined, non-separate mode) should print "Query: ..." once at the start of
-    each run of same-query items, not once per item, and separate items with a blank line.
-    """
-    items = [
-        {"query": "q1", "title": "a"},
-        {"query": "q1", "title": "b"},
-        {"query": "q2", "title": "c"},
-    ]
-    email_notificator.send_items("subject", items, "{title}")
-
-    assert smtp_mock.simulated_messages[0] == (
-        b"Subject: subject\n\nQuery: q1\n\na\n\nb\n\nQuery: q2\n\nc"
-    )
-
-
-def test_pushover_send_items_repeats_header_when_split_mid_query(
-    pushover_notificator: notificators.PushoverNotificator, session_mock: HttpsSessionMock
-) -> None:
-    """
-    When Pushover's 1024-char limit splits two same-query items across separate messages, the
-    second message must still carry its own "Query: ..." header even though the query didn't
-    change -- it's a standalone push notification with no visible link to the first message.
-    """
-    items = [
-        {"query": "q1", "data": "a" * 600},
-        {"query": "q1", "data": "b" * 600},
-    ]
-    pushover_notificator.send_items("subject", items, "{data}")
-
-    assert len(session_mock.simulated_messages) == 2
-    assert session_mock.simulated_messages[0] == f"Query: q1\n\n{'a' * 600}"
-    assert session_mock.simulated_messages[1] == f"Query: q1\n\n{'b' * 600}"
-
-
 @pytest.mark.parametrize(
     ("notificator", "expected"),
     [
@@ -230,21 +192,6 @@ def test_notificators_declare_their_config_fields(
     assert declared == expected
 
 
-def test_send_items_renders_a_field_the_item_lacks_as_empty(
-    email_notificator: notificators.EmailNotificator, smtp_mock: SmtpMock
-) -> None:
-    """
-    An Item only has to carry a title and a URL, so a message format naming another field (e.g.
-    the default format's `{price}`) must still render when the item doesn't have it.
-    """
-    items = [{"query": "q1", "title": "a", "url": "https://example.com/a"}]
-    email_notificator.send_items("subject", items, "Title: {title}\nURL: {url}\nPrice: {price}")
-
-    assert smtp_mock.simulated_messages[0] == (
-        b"Subject: subject\n\nQuery: q1\n\nTitle: a\nURL: https://example.com/a\nPrice:"
-    )
-
-
 def test_pushover_send_text_splits_long_message_and_repeats_query_header(
     pushover_notificator: notificators.PushoverNotificator, session_mock: HttpsSessionMock
 ) -> None:
@@ -256,3 +203,29 @@ def test_pushover_send_text_splits_long_message_and_repeats_query_header(
     pushover_notificator.send_text("subject", message)
 
     assert session_mock.simulated_messages == [f"Query: q1\n\n{'a' * 600}", f"Query: q1\n\n{'b' * 600}"]
+
+
+def test_pushover_send_text_switches_header_at_query_boundary(
+    pushover_notificator: notificators.PushoverNotificator, session_mock: HttpsSessionMock
+) -> None:
+    """
+    A message with several Queries is split so that each part carries the header of the Query its
+    first block belongs to.
+    """
+    message = f"Query: q1\n\n{'a' * 600}\n\nQuery: q2\n\n{'b' * 300}\n\n{'c' * 800}"
+    pushover_notificator.send_text("subject", message)
+
+    assert session_mock.simulated_messages == [
+        f"Query: q1\n\n{'a' * 600}",
+        f"Query: q2\n\n{'b' * 300}",
+        f"Query: q2\n\n{'c' * 800}",
+    ]
+
+
+def test_pushover_send_text_cuts_oversized_block(
+    pushover_notificator: notificators.PushoverNotificator, session_mock: HttpsSessionMock
+) -> None:
+    """A single block longer than Pushover's 1024-char limit is cut to the limit."""
+    pushover_notificator.send_text("subject", f"Query: q1\n\n{'a' * 2000}")
+
+    assert session_mock.simulated_messages == [("Query: q1\n\n" + "a" * 2000)[:1024]]

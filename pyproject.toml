@@ -20,7 +20,11 @@ dependencies = [
 name = "Jost Prevc"
 email = "jost.prevc@gmail.com"
 
-[mypy]
+[tool.mypy]
+python_version = "3.12"
+mypy_path = "webui"
+exclude = ["migrations/"]
+plugins = ["mypy_django_plugin.main"]
 check_untyped_defs = true
 disallow_any_generics = true
 disallow_incomplete_defs = true
@@ -28,8 +32,11 @@ disallow_untyped_defs = true
 warn_redundant_casts = true
 warn_unused_ignores = true
 
+[tool.django-stubs]
+django_settings_module = "webui.settings"
+
 [[tool.mypy.overrides]]
-module = "importlib_metadata"
+module = ["importlib_metadata", "apscheduler.*", "django_apscheduler.*", "django_htmx.*"]
 ignore_missing_imports = true
 
 [project.license]
@@ -41,11 +48,11 @@ Repository = "https://github.com/jprevc/listing-watch"
 Changelog = "https://github.com/jprevc/listing-watch/blob/master/CHANGELOG.md"
 
 [project.optional-dependencies]
-dev = [ "pytest", "pytest-cov", "pytest-django", "pylint", "pre-commit", "black[d]", "mypy", "django-stubs[compatible-mypy]",]
+dev = [ "pytest", "pytest-cov", "pytest-django", "pylint", "pre-commit", "black[d]", "ruff", "mypy", "django-stubs[compatible-mypy]",]
 test = [ "pytest", "pytest-cov", "pytest-django",]
 
 [dependency-groups]
-dev = [ "pytest", "pytest-cov", "pytest-django", "pylint", "pre-commit", "black[d]", "mypy", "django-stubs[compatible-mypy]",]
+dev = [ "pytest", "pytest-cov", "pytest-django", "pylint", "pre-commit", "black[d]", "ruff", "mypy", "django-stubs[compatible-mypy]",]
 web = [ "django>=5.0,<6", "apscheduler>=3.10,<4", "django-apscheduler>=0.7", "django-htmx>=1.17", "gunicorn>=22", "whitenoise>=6.7", "sentry-sdk[django]>=2,<3",]
 
 [tool.uv]
@@ -61,9 +68,23 @@ listing_watch = ["py.typed"]
 [tool.black]
 line-length = 120
 
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "B", "UP", "SIM"]
+ignore = ["E501"]
+
 [tool.pytest.ini_options]
 addopts = "--cov=listing_watch --cov-report=xml --cov-report=term"
 DJANGO_SETTINGS_MODULE = "webui.settings"
 testpaths = ["tests", "webui"]
 pythonpath = ["webui"]
 markers = ["cancel_request_poller: runs the real DB-polling stop signal instead of a never-firing one"]
+
+# The web UI was type-checked with `webui/mypy.ini`, which had none of the stricter flags above.
+[[tool.mypy.overrides]]
+module = ["crawler_manager.*", "webui.*", "manage"]
+disallow_untyped_defs = false
+disallow_incomplete_defs = false
+disallow_any_generics = false

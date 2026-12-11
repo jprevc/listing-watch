@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from typing import Callable, Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 
 from listing_watch.config_field import ConfigField
 
@@ -19,6 +19,7 @@ REQUIRED_ITEM_FIELDS = ("title", "url")
 # Fields available in message formats whatever the Spider declares: the required fields, plus
 # `query`, which the Core supplies from the Query's name while rendering (see listing_watch.messages).
 GUARANTEED_ITEM_FIELDS = ("query", *REQUIRED_ITEM_FIELDS)
+
 
 class Spider(ABC):
     def __init__(self, query_name: str, url: str, *, config: Mapping[str, str] | None = None) -> None:
@@ -52,9 +53,7 @@ class Spider(ABC):
     config_fields: Sequence[ConfigField] = ()
 
     @abstractmethod
-    def run(
-        self, max_pages: int | None = None, should_stop: Callable[[], bool] | None = None
-    ) -> list[SpiderItem]:
+    def run(self, max_pages: int | None = None, should_stop: Callable[[], bool] | None = None) -> list[SpiderItem]:
         """
         Runs crawling on the set query.
 

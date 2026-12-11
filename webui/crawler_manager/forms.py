@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from typing import Mapping, Sequence
+from collections.abc import Mapping, Sequence
+from typing import TYPE_CHECKING, Any
 
 from django import forms
 from django.forms import inlineformset_factory
@@ -19,7 +20,7 @@ def _form_field_name(component_name: str, config_key: str) -> str:
 
 def _django_field(config_field: ConfigField) -> forms.Field:
     """Turns a declared Config Field into a form field. `required` is enforced in the form's clean()."""
-    common = {"required": False, "label": config_field.label, "help_text": config_field.help_text}
+    common: dict[str, Any] = {"required": False, "label": config_field.label, "help_text": config_field.help_text}
     if config_field.choices is not None:
         return forms.ChoiceField(
             choices=[("", "---------"), *((choice, choice) for choice in config_field.choices)], **common
@@ -40,6 +41,16 @@ class ConfigFieldsMixin:
 
     component_field: str
     config_attr: str
+
+    if TYPE_CHECKING:
+        # What the host ModelForm provides.
+        instance: Any
+        fields: dict[str, forms.Field]
+        cleaned_data: dict[str, Any]
+
+        def add_error(self, field: str | None, error: Any) -> None: ...
+
+        def __getitem__(self, name: str) -> forms.BoundField: ...
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -87,7 +98,7 @@ class ConfigFieldsMixin:
 
     def _clean_config_fields(self, cleaned: dict) -> None:
         component_name = cleaned.get(self.component_field)
-        for form_field_name, config_field in self._config_fields.get(component_name, []):
+        for form_field_name, config_field in self._config_fields.get(component_name or "", []):
             if config_field.required and not cleaned.get(form_field_name):
                 self.add_error(form_field_name, f"{config_field.label} is required for {component_name}.")
 
@@ -99,7 +110,7 @@ class ConfigFieldsMixin:
             self.config_attr,
             {
                 config_field.key: value
-                for form_field_name, config_field in self._config_fields.get(component_name, [])
+                for form_field_name, config_field in self._config_fields.get(component_name or "", [])
                 if (value := self.cleaned_data.get(form_field_name))
             },
         )
@@ -145,7 +156,7 @@ class QueryForm(ConfigFieldsMixin, forms.ModelForm):
         return {name: installed.get_spider(name).config_fields for name in installed.spider_names()}
 
     def clean(self):
-        cleaned = super().clean()
+        cleaned = super().clean() or {}
         mode = cleaned.get("schedule_mode")
 
         if mode == Query.ScheduleMode.SIMPLE:
@@ -188,7 +199,7 @@ class NotificationProfileForm(ConfigFieldsMixin, forms.ModelForm):
         return {name: installed.get_notificator(name).config_fields for name in installed.notificator_names()}
 
     def clean(self):
-        cleaned = super().clean()
+        cleaned = super().clean() or {}
         self._clean_config_fields(cleaned)
         return cleaned
 
@@ -207,8 +218,10 @@ class QueryNotificationConfigForm(forms.ModelForm):
 
     def __init__(self, *args, user=None, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["profile"].queryset = NotificationProfile.objects.filter(user=user)
-        self.fields["profile"].empty_label = "-- select a notification profile --"
+        profile_field = self.fields["profile"]
+        assert isinstance(profile_field, forms.ModelChoiceField)
+        profile_field.queryset = NotificationProfile.objects.filter(user=user)
+        profile_field.empty_label = "-- select a notification profile --"
         self.fields["message_body_format"].help_text = "str.format() template."
         if self.instance.pk is None:
             self.fields["message_body_format"].initial = DEFAULT_MESSAGE_BODY_FORMAT

@@ -5,6 +5,7 @@ Safe to run on every start: anything already there is kept.
 
 Run from the web UI's directory, after migrating: `python /demo/seed_demo.py`.
 """
+
 from __future__ import annotations
 
 import os
@@ -17,9 +18,8 @@ os.environ.setdefault("DJANGO_SETTINGS_MODULE", "webui.settings")
 django.setup()
 
 # pylint: disable=wrong-import-position
-from django.contrib.auth import get_user_model
-
-from crawler_manager.models import NotificationProfile, Query, QueryNotificationConfig
+from crawler_manager.models import NotificationProfile, Query, QueryNotificationConfig  # noqa: E402
+from django.contrib.auth import get_user_model  # noqa: E402
 
 MARKET_URL = os.environ.get("DEMO_MARKET_URL", "http://market.demo.test:8001/")
 NTFY_SERVER = os.environ.get("DEMO_NTFY_SERVER", "http://ntfy.demo.test")

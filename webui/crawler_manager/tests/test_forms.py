@@ -1,4 +1,7 @@
+from typing import Any, cast
+
 import pytest
+from django import forms
 
 from crawler_manager.forms import NotificationProfileForm, QueryForm
 from crawler_manager.models import NotificationProfile, Query
@@ -34,7 +37,9 @@ def test_query_form_of_an_unavailable_query_disables_every_field_and_keeps_its_s
     form = QueryForm(instance=query)
 
     assert all(field.disabled for field in form.fields.values())
-    assert ("cars", "cars") in form.fields["spider_name"].choices
+    spider_field = form.fields["spider_name"]
+    assert isinstance(spider_field, forms.ChoiceField)
+    assert ("cars", "cars") in cast(Any, spider_field.choices)
     assert form["spider_name"].value() == "cars"
 
 
@@ -59,7 +64,9 @@ def test_profile_form_of_an_unavailable_profile_disables_every_field_and_keeps_i
     form = NotificationProfileForm(instance=profile)
 
     assert all(field.disabled for field in form.fields.values())
-    assert ("smoke", "smoke") in form.fields["notificator_name"].choices
+    notificator_field = form.fields["notificator_name"]
+    assert isinstance(notificator_field, forms.ChoiceField)
+    assert ("smoke", "smoke") in cast(Any, notificator_field.choices)
     assert form["notificator_name"].value() == "smoke"
 
 

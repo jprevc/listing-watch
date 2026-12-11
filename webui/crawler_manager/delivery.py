@@ -15,10 +15,9 @@ from django.db.models.signals import pre_delete, pre_save
 from django.dispatch import receiver
 from django.utils import timezone
 
+from crawler_manager.models import Delivery, FoundItem, Query, QueryNotificationConfig
 from listing_watch import registry
 from listing_watch.messages import render_message
-
-from crawler_manager.models import Delivery, FoundItem, Query, QueryNotificationConfig
 
 logger = logging.getLogger(__name__)
 

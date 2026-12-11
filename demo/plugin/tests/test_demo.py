@@ -2,17 +2,18 @@
 Tests for the demo Plugin: the Demo Market's posting schedule, and the Spider crawling a live
 Demo Market served on a free local port.
 """
+
 from __future__ import annotations
 
 import threading
+from collections.abc import Iterator
 from http.server import ThreadingHTTPServer
-from typing import Iterator
 
 import pytest
-
-from listing_watch.contract import check_plugin
 from listing_watch_demo.market import PAGE_SIZE, Market, make_handler
 from listing_watch_demo.spider import DemoMarketSpider
+
+from listing_watch.contract import check_plugin
 
 
 class FakeClock:

@@ -15,12 +15,11 @@ from contextlib import AbstractContextManager, contextmanager
 from django.db import OperationalError, connection
 from django.utils import timezone
 
-from listing_watch import registry, spiders
-
 from crawler_manager.delivery import DeliveryOutcome, deliver
 from crawler_manager.failing import update_failing
 from crawler_manager.models import CrawlRun, FoundItem, Query
 from crawler_manager.run_outcome import decide_run_outcome
+from listing_watch import registry, spiders
 
 logger = logging.getLogger(__name__)
 

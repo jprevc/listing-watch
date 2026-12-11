@@ -1,6 +1,5 @@
 import re
-from datetime import datetime, timedelta
-from datetime import timezone as dt_timezone
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from django.contrib.messages import get_messages
@@ -181,8 +180,11 @@ def test_query_run_now_triggers_manual_run(admin_client, monkeypatch) -> None:
 def test_query_stop_run_sets_cancel_requested_on_running_run(admin_client) -> None:
     query = Query.objects.create(name="q1", spider_name="cars", url="https://example.com")
     run = CrawlRun.objects.create(
-        query=query, query_name=query.name, spider_name=query.spider_name,
-        trigger=CrawlRun.Trigger.MANUAL, status=CrawlRun.Status.RUNNING,
+        query=query,
+        query_name=query.name,
+        spider_name=query.spider_name,
+        trigger=CrawlRun.Trigger.MANUAL,
+        status=CrawlRun.Status.RUNNING,
     )
 
     response = admin_client.post(reverse("query_stop_run", args=[query.pk]))
@@ -195,8 +197,11 @@ def test_query_stop_run_sets_cancel_requested_on_running_run(admin_client) -> No
 def test_query_stop_run_is_a_noop_without_a_running_run(admin_client) -> None:
     query = Query.objects.create(name="q1", spider_name="cars", url="https://example.com")
     run = CrawlRun.objects.create(
-        query=query, query_name=query.name, spider_name=query.spider_name,
-        trigger=CrawlRun.Trigger.MANUAL, status=CrawlRun.Status.SUCCESS,
+        query=query,
+        query_name=query.name,
+        spider_name=query.spider_name,
+        trigger=CrawlRun.Trigger.MANUAL,
+        status=CrawlRun.Status.SUCCESS,
     )
 
     response = admin_client.post(reverse("query_stop_run", args=[query.pk]))
@@ -215,9 +220,7 @@ def test_query_delete_removes_query(admin_client) -> None:
     assert not Query.objects.filter(pk=query.pk).exists()
 
 
-def _make_item(
-    query: Query, *, run: CrawlRun | None, last_seen_run: CrawlRun | None, suffix: str
-) -> FoundItem:
+def _make_item(query: Query, *, run: CrawlRun | None, last_seen_run: CrawlRun | None, suffix: str) -> FoundItem:
     return FoundItem.objects.create(
         query=query,
         query_name=query.name,
@@ -232,8 +235,12 @@ def _make_item(
 
 def test_found_item_list_run_kind_new_shows_only_items_created_by_that_run(admin_client) -> None:
     query = Query.objects.create(name="q1", spider_name="cars", url="https://example.com")
-    run = CrawlRun.objects.create(query=query, query_name=query.name, spider_name=query.spider_name, trigger=CrawlRun.Trigger.MANUAL)
-    older_run = CrawlRun.objects.create(query=query, query_name=query.name, spider_name=query.spider_name, trigger=CrawlRun.Trigger.MANUAL)
+    run = CrawlRun.objects.create(
+        query=query, query_name=query.name, spider_name=query.spider_name, trigger=CrawlRun.Trigger.MANUAL
+    )
+    older_run = CrawlRun.objects.create(
+        query=query, query_name=query.name, spider_name=query.spider_name, trigger=CrawlRun.Trigger.MANUAL
+    )
     new_item = _make_item(query, run=run, last_seen_run=run, suffix="new")
     older_item = _make_item(query, run=older_run, last_seen_run=run, suffix="older")
 
@@ -246,8 +253,12 @@ def test_found_item_list_run_kind_new_shows_only_items_created_by_that_run(admin
 
 def test_found_item_list_run_kind_found_shows_new_and_reencountered_items(admin_client) -> None:
     query = Query.objects.create(name="q1", spider_name="cars", url="https://example.com")
-    run = CrawlRun.objects.create(query=query, query_name=query.name, spider_name=query.spider_name, trigger=CrawlRun.Trigger.MANUAL)
-    older_run = CrawlRun.objects.create(query=query, query_name=query.name, spider_name=query.spider_name, trigger=CrawlRun.Trigger.MANUAL)
+    run = CrawlRun.objects.create(
+        query=query, query_name=query.name, spider_name=query.spider_name, trigger=CrawlRun.Trigger.MANUAL
+    )
+    older_run = CrawlRun.objects.create(
+        query=query, query_name=query.name, spider_name=query.spider_name, trigger=CrawlRun.Trigger.MANUAL
+    )
     new_item = _make_item(query, run=run, last_seen_run=run, suffix="new")
     reencountered_item = _make_item(query, run=older_run, last_seen_run=run, suffix="reencountered")
     unrelated_item = _make_item(query, run=older_run, last_seen_run=older_run, suffix="unrelated")
@@ -266,12 +277,22 @@ def test_found_item_list_only_shows_own_items_for_non_staff(client, django_user_
     my_query = Query.objects.create(name="mine", spider_name="cars", url="https://example.com", user=owner)
     their_query = Query.objects.create(name="theirs", spider_name="cars", url="https://example.com", user=other)
     my_item = FoundItem.objects.create(
-        query=my_query, user=owner, query_name=my_query.name, spider_name=my_query.spider_name,
-        content_hash="hash-mine", payload={}, title="my-item",
+        query=my_query,
+        user=owner,
+        query_name=my_query.name,
+        spider_name=my_query.spider_name,
+        content_hash="hash-mine",
+        payload={},
+        title="my-item",
     )
     their_item = FoundItem.objects.create(
-        query=their_query, user=other, query_name=their_query.name, spider_name=their_query.spider_name,
-        content_hash="hash-theirs", payload={}, title="their-item",
+        query=their_query,
+        user=other,
+        query_name=their_query.name,
+        spider_name=their_query.spider_name,
+        content_hash="hash-theirs",
+        payload={},
+        title="their-item",
     )
 
     client.force_login(owner)
@@ -503,9 +524,7 @@ def test_profile_create_rejects_a_value_outside_the_choices(admin_client, instal
     assert "pigeon__speed" in response.context["form"].errors
 
 
-def test_profile_edit_shows_stored_config_including_secrets(
-    admin_client, django_user_model, installed_plugins
-) -> None:
+def test_profile_edit_shows_stored_config_including_secrets(admin_client, django_user_model, installed_plugins) -> None:
     installed_plugins(notificators={"pigeon": _ConfiguredNotificator})
     user = django_user_model.objects.get(username="admin")
     profile = NotificationProfile.objects.create(
@@ -653,11 +672,17 @@ def test_run_history_list_only_shows_own_runs_for_non_staff(client, django_user_
     my_query = Query.objects.create(name="mine", spider_name="cars", url="https://example.com", user=owner)
     their_query = Query.objects.create(name="theirs", spider_name="cars", url="https://example.com", user=other)
     CrawlRun.objects.create(
-        query=my_query, user=owner, query_name=my_query.name, spider_name=my_query.spider_name,
+        query=my_query,
+        user=owner,
+        query_name=my_query.name,
+        spider_name=my_query.spider_name,
         trigger=CrawlRun.Trigger.MANUAL,
     )
     CrawlRun.objects.create(
-        query=their_query, user=other, query_name=their_query.name, spider_name=their_query.spider_name,
+        query=their_query,
+        user=other,
+        query_name=their_query.name,
+        spider_name=their_query.spider_name,
         trigger=CrawlRun.Trigger.MANUAL,
     )
 
@@ -667,7 +692,6 @@ def test_run_history_list_only_shows_own_runs_for_non_staff(client, django_user_
     content = response.content.decode()
     assert "mine" in content
     assert "theirs" not in content
-
 
 
 def _run_with_pending_deliveries(query: Query) -> CrawlRun:
@@ -701,6 +725,7 @@ def test_query_list_shows_the_latest_runs_delivery_errors(admin_client) -> None:
     content = response.content.decode()
     assert "2 pending" in content
     assert "carrier (pigeon): no wind" in content
+
 
 class _ConfiguredSpider(Spider):
     name = "cars"
@@ -855,7 +880,9 @@ def test_query_delete_removes_an_unavailable_query(admin_client, installed_plugi
     assert not Query.objects.filter(pk=query.pk).exists()
 
 
-def test_query_run_now_on_an_unavailable_query_records_a_failed_run(admin_client, installed_plugins, monkeypatch) -> None:
+def test_query_run_now_on_an_unavailable_query_records_a_failed_run(
+    admin_client, installed_plugins, monkeypatch
+) -> None:
     installed_plugins(spiders={"bikes": _PlainSpider})
     query = Query.objects.create(name="old_cars", spider_name="cars", url="https://example.com")
     # Runs the job inline instead of on the background scheduler, so its outcome can be checked.
@@ -1012,7 +1039,7 @@ def test_query_run_status_includes_the_failing_marker_only_while_the_query_is_fa
 def test_query_list_puts_the_exact_failing_since_time_in_the_marker_tooltip(admin_client, installed_plugins) -> None:
     installed_plugins(spiders={"cars": _ConfiguredSpider})
     query = Query.objects.create(name="q1", spider_name="cars", url="https://example.com")
-    query.failing_since = datetime(2026, 1, 10, 9, 30, 15, tzinfo=dt_timezone.utc)
+    query.failing_since = datetime(2026, 1, 10, 9, 30, 15, tzinfo=UTC)
     query.save()
 
     response = admin_client.get(reverse("query_list"))
@@ -1020,7 +1047,9 @@ def test_query_list_puts_the_exact_failing_since_time_in_the_marker_tooltip(admi
     assert 'title="2026-01-10 10:30:15 CET">Failing</span>' in response.content.decode()
 
 
-def test_query_run_status_leaves_out_the_failing_marker_for_an_unavailable_query(admin_client, installed_plugins) -> None:
+def test_query_run_status_leaves_out_the_failing_marker_for_an_unavailable_query(
+    admin_client, installed_plugins
+) -> None:
     installed_plugins(spiders={})
     query = Query.objects.create(name="q1", spider_name="cars", url="https://example.com")
     query.failing_since = timezone.now() - timedelta(days=3)

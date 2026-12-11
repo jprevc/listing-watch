@@ -5,11 +5,13 @@ A Plugin calls `check_plugin` from its own test suite, passing its distribution 
 fails with a message listing every violation. Deliberately framework-free, so Plugins can use it
 without pulling in Django.
 """
+
 from __future__ import annotations
 
 import inspect
+from collections.abc import Iterable
 from importlib.metadata import Distribution, distribution
-from typing import Any, Iterable, cast
+from typing import Any, cast
 
 from listing_watch.config_field import ConfigField
 from listing_watch.notificators import Notificator

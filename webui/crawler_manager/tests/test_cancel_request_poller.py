@@ -74,7 +74,8 @@ def test_the_poller_stops_when_the_run_ends(run: CrawlRun) -> None:
 
 
 def test_run_query_stops_on_a_stop_requested_in_the_db_by_default(run: CrawlRun, installed_plugins) -> None:
-    query = run.query
+    assert run.query is not None
+    query: Query = run.query
 
     class _StoppableSpider:
         def __init__(self, query_name, url, config=None):

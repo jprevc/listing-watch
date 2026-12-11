@@ -6,12 +6,14 @@ Plugins register their Spiders and Notificators through the `listing_watch.spide
 Notificator's name, and its value is the class. Until they move to their own Plugin, the Core's
 Spiders register the same way, through this package's metadata.
 """
+
 from __future__ import annotations
 
 import functools
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from importlib.metadata import entry_points as installed_entry_points
-from typing import Any, Iterable, Mapping, Protocol
+from typing import Any, Protocol
 
 from listing_watch.notificators import Notificator
 from listing_watch.spiders import GUARANTEED_ITEM_FIELDS, Spider

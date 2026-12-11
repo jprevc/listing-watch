@@ -99,3 +99,8 @@ module = ["crawler_manager.*", "webui.*", "manage"]
 disallow_untyped_defs = false
 disallow_incomplete_defs = false
 disallow_any_generics = false
+
+[[tool.mypy.overrides]]
+module = ["crawler_manager.tests.*", "webui.test_error_reporting"]
+disallow_untyped_defs = true
+disallow_incomplete_defs = true

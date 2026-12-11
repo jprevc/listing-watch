@@ -2,6 +2,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
+from conftest import InstallPlugins
 from crawler_manager.failing import update_failing
 from crawler_manager.models import CrawlRun, NotificationProfile, Query, QueryNotificationConfig
 from listing_watch.notificators import Notificator
@@ -22,7 +23,7 @@ class _Pigeon(Notificator):
 
 
 @pytest.fixture(name="sent")
-def sent_fixture(installed_plugins) -> list[tuple[str, str]]:
+def sent_fixture(installed_plugins: InstallPlugins) -> list[tuple[str, str]]:
     _Pigeon.sent = []
     installed_plugins(notificators={"pigeon": _Pigeon})
     return _Pigeon.sent
@@ -61,13 +62,15 @@ def _run(
     )
 
 
-def _fail(query: Query, error_message: str = "", **kwargs) -> CrawlRun:
-    run = _run(query, CrawlRun.Status.FAILED, error_message, **kwargs)
+def _fail(query: Query, error_message: str = "", trigger: CrawlRun.Trigger = CrawlRun.Trigger.SCHEDULED) -> CrawlRun:
+    run = _run(query, CrawlRun.Status.FAILED, error_message, trigger)
     update_failing(query, run)
     return run
 
 
-def test_alerts_each_attached_profile_once_on_the_third_failed_run_in_a_row(query: Query, sent) -> None:
+def test_alerts_each_attached_profile_once_on_the_third_failed_run_in_a_row(
+    query: Query, sent: list[tuple[str, str]]
+) -> None:
     _attach(query, "carrier")
     _attach(query, "backup")
 
@@ -84,13 +87,15 @@ def test_alerts_each_attached_profile_once_on_the_third_failed_run_in_a_row(quer
     assert query.failing_since == first.started_at
 
 
-def _succeed(query: Query, **kwargs) -> CrawlRun:
-    run = _run(query, CrawlRun.Status.SUCCESS, **kwargs)
+def _succeed(query: Query, trigger: CrawlRun.Trigger = CrawlRun.Trigger.SCHEDULED) -> CrawlRun:
+    run = _run(query, CrawlRun.Status.SUCCESS, trigger=trigger)
     update_failing(query, run)
     return run
 
 
-def test_a_successful_run_while_failing_sends_one_working_again_message_and_clears_it(query: Query, sent) -> None:
+def test_a_successful_run_while_failing_sends_one_working_again_message_and_clears_it(
+    query: Query, sent: list[tuple[str, str]]
+) -> None:
     _attach(query, "carrier")
     for _ in range(3):
         _fail(query)
@@ -109,7 +114,7 @@ def test_a_successful_run_while_failing_sends_one_working_again_message_and_clea
     assert query.failing_since is None
 
 
-def test_one_or_two_failed_runs_in_a_row_send_nothing(query: Query, sent) -> None:
+def test_one_or_two_failed_runs_in_a_row_send_nothing(query: Query, sent: list[tuple[str, str]]) -> None:
     _attach(query, "carrier")
 
     _fail(query)
@@ -120,7 +125,7 @@ def test_one_or_two_failed_runs_in_a_row_send_nothing(query: Query, sent) -> Non
     assert query.failing_since is None
 
 
-def test_a_success_breaks_the_streak(query: Query, sent) -> None:
+def test_a_success_breaks_the_streak(query: Query, sent: list[tuple[str, str]]) -> None:
     _attach(query, "carrier")
     _fail(query)
     _fail(query)
@@ -134,7 +139,7 @@ def test_a_success_breaks_the_streak(query: Query, sent) -> None:
     assert query.failing_since is None
 
 
-def test_later_failed_runs_while_failing_send_no_further_alert(query: Query, sent) -> None:
+def test_later_failed_runs_while_failing_send_no_further_alert(query: Query, sent: list[tuple[str, str]]) -> None:
     _attach(query, "carrier")
     for _ in range(3):
         _fail(query)
@@ -146,7 +151,7 @@ def test_later_failed_runs_while_failing_send_no_further_alert(query: Query, sen
     assert sent == []
 
 
-def test_a_successful_run_while_not_failing_sends_nothing(query: Query, sent) -> None:
+def test_a_successful_run_while_not_failing_sends_nothing(query: Query, sent: list[tuple[str, str]]) -> None:
     _attach(query, "carrier")
 
     _succeed(query)
@@ -154,7 +159,7 @@ def test_a_successful_run_while_not_failing_sends_nothing(query: Query, sent) ->
     assert sent == []
 
 
-def test_cancelled_runs_neither_count_toward_nor_break_the_streak(query: Query, sent) -> None:
+def test_cancelled_runs_neither_count_toward_nor_break_the_streak(query: Query, sent: list[tuple[str, str]]) -> None:
     _attach(query, "carrier")
     first = _fail(query)
     update_failing(query, _run(query, CrawlRun.Status.CANCELLED))
@@ -170,7 +175,7 @@ def test_cancelled_runs_neither_count_toward_nor_break_the_streak(query: Query, 
     assert query.failing_since == first.started_at
 
 
-def test_a_cancelled_run_while_failing_does_not_clear_it(query: Query, sent) -> None:
+def test_a_cancelled_run_while_failing_does_not_clear_it(query: Query, sent: list[tuple[str, str]]) -> None:
     _attach(query, "carrier")
     first = _fail(query)
     _fail(query)
@@ -184,7 +189,7 @@ def test_a_cancelled_run_while_failing_does_not_clear_it(query: Query, sent) -> 
     assert query.failing_since == first.started_at
 
 
-def test_unfinished_runs_do_not_count(query: Query, sent) -> None:
+def test_unfinished_runs_do_not_count(query: Query, sent: list[tuple[str, str]]) -> None:
     _attach(query, "carrier")
     _fail(query)
     _run(query, CrawlRun.Status.RUNNING)
@@ -195,7 +200,7 @@ def test_unfinished_runs_do_not_count(query: Query, sent) -> None:
     assert sent == []
 
 
-def test_manual_and_scheduled_runs_count_alike(query: Query, sent) -> None:
+def test_manual_and_scheduled_runs_count_alike(query: Query, sent: list[tuple[str, str]]) -> None:
     _attach(query, "carrier")
     _fail(query, trigger=CrawlRun.Trigger.MANUAL)
     _fail(query, trigger=CrawlRun.Trigger.SCHEDULED)
@@ -207,7 +212,7 @@ def test_manual_and_scheduled_runs_count_alike(query: Query, sent) -> None:
 
 
 def test_a_query_already_failing_before_tracking_is_alerted_on_its_next_failed_run_since_its_first(
-    query: Query, sent
+    query: Query, sent: list[tuple[str, str]]
 ) -> None:
     _attach(query, "carrier")
     _succeed(query)
@@ -232,7 +237,7 @@ class _Smoke(Notificator):
 
 
 def test_a_profile_that_fails_to_send_does_not_stop_the_others_and_is_logged(
-    query: Query, installed_plugins, caplog
+    query: Query, installed_plugins: InstallPlugins, caplog: pytest.LogCaptureFixture
 ) -> None:
     _Pigeon.sent = []
     installed_plugins(notificators={"pigeon": _Pigeon, "smoke": _Smoke})
@@ -247,7 +252,7 @@ def test_a_profile_that_fails_to_send_does_not_stop_the_others_and_is_logged(
 
 
 def test_a_query_whose_profiles_all_fail_still_becomes_failing_and_recovers_without_retrying(
-    query: Query, installed_plugins
+    query: Query, installed_plugins: InstallPlugins
 ) -> None:
     installed_plugins(notificators={"smoke": _Smoke})
     _attach(query, "signal", notificator_name="smoke")
@@ -265,7 +270,7 @@ def test_a_query_whose_profiles_all_fail_still_becomes_failing_and_recovers_with
     assert query.failing_since is None
 
 
-def test_a_query_with_no_profiles_still_becomes_failing_and_recovers(query: Query, sent) -> None:
+def test_a_query_with_no_profiles_still_becomes_failing_and_recovers(query: Query, sent: list[tuple[str, str]]) -> None:
     first = _fail(query)
     _fail(query)
     _fail(query)
@@ -278,7 +283,9 @@ def test_a_query_with_no_profiles_still_becomes_failing_and_recovers(query: Quer
     assert query.failing_since is None
 
 
-def test_skips_an_unavailable_profile_rather_than_trying_it(query: Query, sent, caplog) -> None:
+def test_skips_an_unavailable_profile_rather_than_trying_it(
+    query: Query, sent: list[tuple[str, str]], caplog: pytest.LogCaptureFixture
+) -> None:
     _attach(query, "old smoke", notificator_name="smoke")
     _attach(query, "carrier")
 
@@ -289,7 +296,7 @@ def test_skips_an_unavailable_profile_rather_than_trying_it(query: Query, sent, 
     assert "old smoke" not in caplog.text
 
 
-def test_overlapping_runs_that_both_reach_the_threshold_alert_once(query: Query, sent) -> None:
+def test_overlapping_runs_that_both_reach_the_threshold_alert_once(query: Query, sent: list[tuple[str, str]]) -> None:
     _attach(query, "carrier")
     _fail(query)
     _fail(query)
@@ -303,7 +310,9 @@ def test_overlapping_runs_that_both_reach_the_threshold_alert_once(query: Query,
     assert [subject for subject, _ in sent] == ["cars is failing"]
 
 
-def test_overlapping_successful_runs_while_failing_send_one_working_again_message(query: Query, sent) -> None:
+def test_overlapping_successful_runs_while_failing_send_one_working_again_message(
+    query: Query, sent: list[tuple[str, str]]
+) -> None:
     _attach(query, "carrier")
     for _ in range(3):
         _fail(query)
@@ -317,7 +326,9 @@ def test_overlapping_successful_runs_while_failing_send_one_working_again_messag
     assert [subject for subject, _ in sent] == ["cars is working again"]
 
 
-def test_runs_count_in_the_order_they_finished_not_the_order_they_started(query: Query, sent) -> None:
+def test_runs_count_in_the_order_they_finished_not_the_order_they_started(
+    query: Query, sent: list[tuple[str, str]]
+) -> None:
     _attach(query, "carrier")
     # A long scheduled run starts first, three short manual runs fail while it crawls, then it succeeds.
     long_run = _run(query, CrawlRun.Status.RUNNING)

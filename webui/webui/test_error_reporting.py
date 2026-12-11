@@ -1,7 +1,9 @@
 import logging
+from collections.abc import Iterator
 
 import pytest
 import sentry_sdk
+from sentry_sdk.envelope import Envelope
 from sentry_sdk.transport import Transport
 
 from webui.error_reporting import init_error_reporting
@@ -10,14 +12,16 @@ from webui.error_reporting import init_error_reporting
 class _Capture(Transport):
     events: list[dict] = []
 
-    def capture_envelope(self, envelope) -> None:
+    def capture_envelope(self, envelope: Envelope) -> None:
         for item in envelope.items:
             if item.headers.get("type") == "event":
-                self.events.append(item.payload.json)
+                payload = item.payload.json
+                assert payload is not None
+                self.events.append(payload)
 
 
 @pytest.fixture(name="events")
-def events_fixture(monkeypatch: pytest.MonkeyPatch):
+def events_fixture(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[dict]]:
     _Capture.events = []
     monkeypatch.setenv("SENTRY_DSN", "https://key@example.invalid/1")
     assert init_error_reporting(transport=_Capture())
@@ -40,7 +44,9 @@ def test_empty_dsn_does_not_initialise(monkeypatch: pytest.MonkeyPatch) -> None:
     assert init_error_reporting() is False
 
 
-def test_only_errors_become_events_and_options_come_from_the_environment(events, monkeypatch) -> None:
+def test_only_errors_become_events_and_options_come_from_the_environment(
+    events: list[dict], monkeypatch: pytest.MonkeyPatch
+) -> None:
     logger = logging.getLogger("x")
     logger.warning("just a warning")
     logger.error("an error")

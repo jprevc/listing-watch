@@ -2,17 +2,20 @@ import contextlib
 import json
 import logging
 import threading
+from collections.abc import Callable, Mapping
 
 import pytest
 import sentry_sdk
+from sentry_sdk.envelope import Envelope
 from sentry_sdk.transport import Transport
 from webui.error_reporting import init_error_reporting
 
+from conftest import InstallPlugins
 from crawler_manager import services
 from crawler_manager.models import CrawlRun, FoundItem, NotificationProfile, Query, QueryNotificationConfig
 from listing_watch.config_field import ConfigField
 from listing_watch.notificators import Notificator
-from listing_watch.spiders import Spider
+from listing_watch.spiders import Spider, SpiderItem
 
 pytestmark = pytest.mark.django_db
 
@@ -20,11 +23,11 @@ pytestmark = pytest.mark.django_db
 class _FakeSpider:
     items: list[dict] = []
 
-    def __init__(self, query_name, url, config=None):
+    def __init__(self, query_name: str, url: str, config: Mapping[str, str] | None = None) -> None:
         self.query_name = query_name
         self.url = url
 
-    def run(self, max_pages=None, should_stop=None):
+    def run(self, max_pages: int | None = None, should_stop: Callable[[], bool] | None = None) -> list[SpiderItem]:
         return self.items
 
 
@@ -47,7 +50,7 @@ def query_fixture() -> Query:
 
 
 @pytest.fixture(name="sent")
-def sent_fixture(query: Query, installed_plugins) -> list[tuple[str, str]]:
+def sent_fixture(query: Query, installed_plugins: InstallPlugins) -> list[tuple[str, str]]:
     """Installs `_FakeSpider` and `_Pigeon`, attaching a pigeon Profile to `query`; returns what it sends."""
     _Pigeon.sent, _Pigeon.down = [], False
     installed_plugins(spiders={"cars": _FakeSpider}, notificators={"pigeon": _Pigeon})
@@ -56,7 +59,7 @@ def sent_fixture(query: Query, installed_plugins) -> list[tuple[str, str]]:
     return _Pigeon.sent
 
 
-def test_run_query_persists_items_and_creates_successful_run(query: Query, sent) -> None:
+def test_run_query_persists_items_and_creates_successful_run(query: Query, sent: list[tuple[str, str]]) -> None:
     _FakeSpider.items = [{"title": "item 1", "url": "https://example.com/1", "price": "10"}]
 
     run = services.run_query(query, trigger=CrawlRun.Trigger.MANUAL)
@@ -70,7 +73,7 @@ def test_run_query_persists_items_and_creates_successful_run(query: Query, sent)
     assert run.delivery_errors == ""
 
 
-def test_run_query_dedups_on_second_run(query: Query, installed_plugins) -> None:
+def test_run_query_dedups_on_second_run(query: Query, installed_plugins: InstallPlugins) -> None:
     _FakeSpider.items = [{"title": "item 1", "url": "https://example.com/1", "price": "10"}]
     installed_plugins(spiders={"cars": _FakeSpider})
 
@@ -89,9 +92,9 @@ def test_run_query_dedups_on_second_run(query: Query, installed_plugins) -> None
     assert item.last_seen_run_id == second_run.pk
 
 
-def test_run_query_marks_failed_on_exception(query: Query, installed_plugins) -> None:
+def test_run_query_marks_failed_on_exception(query: Query, installed_plugins: InstallPlugins) -> None:
     class _ExplodingSpider(_FakeSpider):
-        def run(self, max_pages=None, should_stop=None):
+        def run(self, max_pages: int | None = None, should_stop: Callable[[], bool] | None = None) -> list[SpiderItem]:
             raise RuntimeError("site layout changed")
 
     installed_plugins(spiders={"cars": _ExplodingSpider})
@@ -102,7 +105,7 @@ def test_run_query_marks_failed_on_exception(query: Query, installed_plugins) ->
     assert "site layout changed" in run.error_message
 
 
-def test_run_query_marks_failed_when_spider_is_not_installed(query: Query, installed_plugins) -> None:
+def test_run_query_marks_failed_when_spider_is_not_installed(query: Query, installed_plugins: InstallPlugins) -> None:
     installed_plugins(spiders={})
 
     run = services.run_query(query)
@@ -112,7 +115,7 @@ def test_run_query_marks_failed_when_spider_is_not_installed(query: Query, insta
 
 
 def test_run_query_marks_cancelled_when_stop_requested_mid_run_and_delivers_what_it_found(
-    query: Query, sent, installed_plugins
+    query: Query, sent: list[tuple[str, str]], installed_plugins: InstallPlugins
 ) -> None:
     # Simulates a "Stop" click landing while the spider is still crawling: the spider sees the
     # stop and returns whatever it had already collected.
@@ -121,8 +124,9 @@ def test_run_query_marks_cancelled_when_stop_requested_mid_run_and_delivers_what
     class _CancellingSpider(_FakeSpider):
         items = [{"title": "item 1", "url": "https://example.com/1", "price": "10"}]
 
-        def run(self, max_pages=None, should_stop=None):
+        def run(self, max_pages: int | None = None, should_stop: Callable[[], bool] | None = None) -> list[SpiderItem]:
             stop.set()
+            assert should_stop is not None
             assert should_stop()
             return self.items
 
@@ -136,14 +140,14 @@ def test_run_query_marks_cancelled_when_stop_requested_mid_run_and_delivers_what
     assert sent == [("test_query news", "Query: test_query\n\nitem 1")]
 
 
-def test_run_query_passes_its_spider_config_to_the_spider(installed_plugins) -> None:
+def test_run_query_passes_its_spider_config_to_the_spider(installed_plugins: InstallPlugins) -> None:
     received_configs = []
 
     class _ConfiguredSpider(Spider):
         name = "cars"
         config_fields = (ConfigField(key="region", label="Region", required=True),)
 
-        def run(self, max_pages=None, should_stop=None):
+        def run(self, max_pages: int | None = None, should_stop: Callable[[], bool] | None = None) -> list[SpiderItem]:
             received_configs.append(self.config)
             return []
 
@@ -158,7 +162,9 @@ def test_run_query_passes_its_spider_config_to_the_spider(installed_plugins) -> 
     assert received_configs == [{"region": "north"}]
 
 
-def test_run_query_skips_an_unavailable_profile_and_still_succeeds_and_sends_the_others(query: Query, sent) -> None:
+def test_run_query_skips_an_unavailable_profile_and_still_succeeds_and_sends_the_others(
+    query: Query, sent: list[tuple[str, str]]
+) -> None:
     _FakeSpider.items = [{"title": "item 1", "url": "https://example.com/1"}]
     unavailable = NotificationProfile.objects.create(name="old smoke", notificator_name="smoke", config={})
     QueryNotificationConfig.objects.create(query=query, profile=unavailable, message_body_format="{title}")
@@ -175,7 +181,7 @@ def test_run_query_skips_an_unavailable_profile_and_still_succeeds_and_sends_the
     assert FoundItem.objects.filter(query=query).count() == 1
 
 
-def test_run_query_records_a_send_failure_on_a_successful_run(query: Query, sent) -> None:
+def test_run_query_records_a_send_failure_on_a_successful_run(query: Query, sent: list[tuple[str, str]]) -> None:
     _FakeSpider.items = [{"title": "item 1", "url": "https://example.com/1"}]
     _Pigeon.down = True
 
@@ -187,7 +193,9 @@ def test_run_query_records_a_send_failure_on_a_successful_run(query: Query, sent
     assert run.delivery_errors == "carrier (pigeon): no wind"
 
 
-def test_run_query_sends_pending_deliveries_even_when_nothing_new_is_found(query: Query, sent) -> None:
+def test_run_query_sends_pending_deliveries_even_when_nothing_new_is_found(
+    query: Query, sent: list[tuple[str, str]]
+) -> None:
     _FakeSpider.items = [{"title": "item 1", "url": "https://example.com/1"}]
     _Pigeon.down = True
     services.run_query(query)
@@ -201,14 +209,16 @@ def test_run_query_sends_pending_deliveries_even_when_nothing_new_is_found(query
     assert run.delivery_errors == ""
 
 
-def test_run_query_does_not_deliver_when_the_crawl_fails(query: Query, sent, installed_plugins) -> None:
+def test_run_query_does_not_deliver_when_the_crawl_fails(
+    query: Query, sent: list[tuple[str, str]], installed_plugins: InstallPlugins
+) -> None:
     _FakeSpider.items = [{"title": "item 1", "url": "https://example.com/1"}]
     _Pigeon.down = True
     services.run_query(query)
     _Pigeon.down = False
 
     class _ExplodingSpider(_FakeSpider):
-        def run(self, max_pages=None, should_stop=None):
+        def run(self, max_pages: int | None = None, should_stop: Callable[[], bool] | None = None) -> list[SpiderItem]:
             raise RuntimeError("site layout changed")
 
     installed_plugins(spiders={"cars": _ExplodingSpider}, notificators={"pigeon": _Pigeon})
@@ -219,10 +229,10 @@ def test_run_query_does_not_deliver_when_the_crawl_fails(query: Query, sent, ins
 
 
 def test_run_query_alerts_once_a_query_is_failing_and_once_it_works_again(
-    query: Query, sent, installed_plugins
+    query: Query, sent: list[tuple[str, str]], installed_plugins: InstallPlugins
 ) -> None:
     class _ExplodingSpider(_FakeSpider):
-        def run(self, max_pages=None, should_stop=None):
+        def run(self, max_pages: int | None = None, should_stop: Callable[[], bool] | None = None) -> list[SpiderItem]:
             raise RuntimeError("site layout changed")
 
     installed_plugins(spiders={"cars": _ExplodingSpider}, notificators={"pigeon": _Pigeon})
@@ -244,9 +254,9 @@ def test_run_query_alerts_once_a_query_is_failing_and_once_it_works_again(
 
 
 def test_run_query_still_records_its_outcome_and_does_not_raise_when_updating_failing_does(
-    query: Query, sent, installed_plugins, monkeypatch
+    query: Query, sent: list[tuple[str, str]], installed_plugins: InstallPlugins, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    def _broken(query, run):
+    def _broken(query: Query, run: CrawlRun) -> None:
         raise RuntimeError("database is locked")
 
     monkeypatch.setattr(services, "update_failing", _broken)
@@ -260,10 +270,10 @@ def test_run_query_still_records_its_outcome_and_does_not_raise_when_updating_fa
 
 
 def test_run_query_records_a_failed_run_unchanged_when_its_failing_alert_cannot_be_sent(
-    query: Query, sent, installed_plugins
+    query: Query, sent: list[tuple[str, str]], installed_plugins: InstallPlugins
 ) -> None:
     class _ExplodingSpider(_FakeSpider):
-        def run(self, max_pages=None, should_stop=None):
+        def run(self, max_pages: int | None = None, should_stop: Callable[[], bool] | None = None) -> list[SpiderItem]:
             raise RuntimeError("site layout changed")
 
     installed_plugins(spiders={"cars": _ExplodingSpider}, notificators={"pigeon": _Pigeon})
@@ -279,7 +289,9 @@ def test_run_query_records_a_failed_run_unchanged_when_its_failing_alert_cannot_
     assert query.failing_since == runs[0].started_at
 
 
-def test_run_query_alerts_when_an_unavailable_query_becomes_failing(query: Query, sent, installed_plugins) -> None:
+def test_run_query_alerts_when_an_unavailable_query_becomes_failing(
+    query: Query, sent: list[tuple[str, str]], installed_plugins: InstallPlugins
+) -> None:
     installed_plugins(spiders={}, notificators={"pigeon": _Pigeon})
 
     for _ in range(3):
@@ -289,9 +301,11 @@ def test_run_query_alerts_when_an_unavailable_query_becomes_failing(query: Query
     assert sent[0][1].endswith("Latest error:\nNo installed Plugin provides a Spider named 'cars'.")
 
 
-def test_a_failed_run_logs_a_warning_with_the_traceback_not_an_error(query: Query, installed_plugins, caplog) -> None:
+def test_a_failed_run_logs_a_warning_with_the_traceback_not_an_error(
+    query: Query, installed_plugins: InstallPlugins, caplog: pytest.LogCaptureFixture
+) -> None:
     class _ExplodingSpider(_FakeSpider):
-        def run(self, max_pages=None, should_stop=None):
+        def run(self, max_pages: int | None = None, should_stop: Callable[[], bool] | None = None) -> list[SpiderItem]:
             raise TimeoutError("slow site")
 
     installed_plugins(spiders={"cars": _ExplodingSpider})
@@ -306,17 +320,19 @@ def test_a_failed_run_logs_a_warning_with_the_traceback_not_an_error(query: Quer
 class _CapturingTransport(Transport):
     events: list[dict] = []
 
-    def capture_envelope(self, envelope) -> None:
+    def capture_envelope(self, envelope: Envelope) -> None:
         for item in envelope.items:
             if item.headers.get("type") == "event":
-                self.events.append(item.payload.json)
+                payload = item.payload.json
+                assert payload is not None
+                self.events.append(payload)
 
 
 def test_a_query_becoming_failing_reports_one_error_grouped_by_spider_and_error_class_without_personal_data(
-    installed_plugins, monkeypatch
+    installed_plugins: InstallPlugins, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     class _TimingOutSpider(_FakeSpider):
-        def run(self, max_pages=None, should_stop=None):
+        def run(self, max_pages: int | None = None, should_stop: Callable[[], bool] | None = None) -> list[SpiderItem]:
             raise TimeoutError("slow site")
 
     installed_plugins(spiders={"cars": _TimingOutSpider})

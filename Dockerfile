@@ -12,8 +12,9 @@ RUN pip install --no-cache-dir uv \
 ENV PATH="/app/.venv/bin:$PATH"
 
 # The Core has no Notificators of its own; the public Notificator Plugin provides Email, Pushover and
-# ntfy. It's installed from PyPI next to the Core, so the Core release it depends on (`>=4,<5`) is
-# already satisfied by the copy synced above.
+# ntfy. This image installs its latest 1.x release from PyPI next to the Core synced above. The
+# server's deploy reinstalls the Notificators from their git checkout on top, so a merge to their
+# master deploys without a release; only the published image depends on the PyPI release.
 RUN uv pip install --no-cache "listing-watch-notificators>=1,<2"
 
 # The Core has no Spiders either, and so no browser. To crawl, build an image `FROM` this one that

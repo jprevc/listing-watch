@@ -6,10 +6,10 @@ from __future__ import annotations
 
 import pytest
 import requests
-from listing_watch.notificators import Notificator
-
 from listing_watch_notificators import notificators
-from tests.mocks import HttpsSessionMock, NtfySessionMock, SmtpMock
+from mocks import HttpsSessionMock, NtfySessionMock, SmtpMock
+
+from listing_watch.notificators import Notificator
 
 
 @pytest.fixture(name="session_mock")

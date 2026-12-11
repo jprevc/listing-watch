@@ -4,7 +4,9 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "listing-watch-notificators"
-version = "1.0.0"
+# Never bumped and never published: Listing Watch is deployed from git, and a deploy is named by its
+# commit. 2.0.0 is the first version for Core 5; PyPI's 1.0.0 needs Core 4.
+version = "2.0.0"
 description = "Email, Pushover and ntfy Notificators for Listing Watch."
 readme = "README.md"
 requires-python = ">=3.12"
@@ -14,7 +16,8 @@ classifiers = [
     "Programming Language :: Python :: 3.12",
 ]
 dependencies = [
-    "listing-watch>=4,<5",
+    # The Core in this repo: the uv workspace installs it from the checkout.
+    "listing-watch",
     "requests>=2.25",
 ]
 
@@ -26,9 +29,8 @@ email = "jost.prevc@gmail.com"
 text = "MIT"
 
 [project.urls]
-Homepage = "https://github.com/jprevc/listing-watch-notificators"
-Repository = "https://github.com/jprevc/listing-watch-notificators"
-Changelog = "https://github.com/jprevc/listing-watch-notificators/blob/master/CHANGELOG.md"
+Homepage = "https://github.com/jprevc/listing-watch"
+Repository = "https://github.com/jprevc/listing-watch"
 
 # The entry-point name is the name Notification Profiles store, so it must never change.
 [project.entry-points."listing_watch.notificators"]
@@ -36,30 +38,8 @@ email = "listing_watch_notificators.notificators:EmailNotificator"
 pushover = "listing_watch_notificators.notificators:PushoverNotificator"
 ntfy = "listing_watch_notificators.notificators:NtfyNotificator"
 
-[dependency-groups]
-dev = ["pytest", "pytest-cov", "pylint", "pre-commit", "black[d]", "mypy", "types-requests", "ruff"]
+[tool.uv.sources]
+listing-watch = { workspace = true }
 
 [tool.setuptools]
 packages = ["listing_watch_notificators"]
-
-[tool.mypy]
-python_version = "3.12"
-check_untyped_defs = true
-disallow_any_generics = true
-disallow_incomplete_defs = true
-disallow_untyped_defs = true
-warn_redundant_casts = true
-warn_unused_ignores = true
-
-[tool.black]
-line-length = 120
-
-[tool.ruff]
-line-length = 120
-
-[tool.ruff.lint]
-select = ["E", "W", "F", "I", "B", "UP", "SIM"]
-ignore = ["E501"]
-
-[tool.pytest.ini_options]
-addopts = "--cov=listing_watch_notificators --cov-report=xml --cov-report=term"

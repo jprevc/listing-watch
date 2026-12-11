@@ -10,6 +10,7 @@ import smtplib
 from typing import cast
 
 import requests
+
 from listing_watch.config_field import ConfigField
 from listing_watch.notificators import Notificator
 

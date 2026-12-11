@@ -1,21 +1,16 @@
 # Listing Watch Notificators
 
-[![Tests](https://github.com/jprevc/listing-watch-notificators/actions/workflows/main.yml/badge.svg)](https://github.com/jprevc/listing-watch-notificators/actions/workflows/main.yml)
-[![PyPI version](https://badge.fury.io/py/listing-watch-notificators.svg)](https://pypi.org/project/listing-watch-notificators/)
+A [Listing Watch](../../README.md) Plugin that provides three Notificators: **Email** (Gmail SMTP),
+**Pushover** and **ntfy**. They appear in the Notification Profile form.
 
-A [Listing Watch](https://github.com/jprevc/listing-watch) Plugin that provides three Notificators:
-**Email** (Gmail SMTP), **Pushover** and **ntfy**. Install it next to the Core and they appear in the
-Notification Profile form; the Core's public Docker image already includes it.
+It is a separate package (`listing-watch-notificators`) because the Core ships no Notificators of its own:
+it uses only the public Plugin interface, so it doubles as a worked example of a Notificator Plugin. It
+lives in the Core's repo, as a uv workspace member, so a Core change and the Notificator change it needs
+are one PR, tested together. `uv sync --group web` and the Docker image install it. Until 2026-12 it was
+its own repo, `jprevc/listing-watch-notificators`, now archived; its history was merged in here.
 
-It lives apart from the Core because the Core ships no Notificators of its own: this package uses
-only the public Plugin interface, so it doubles as a worked example of writing a Notificator Plugin.
-
-```bash
-pip install "listing-watch-notificators>=1,<2"
-```
-
-It depends on `listing-watch>=4,<5` and registers its Notificators under the
-`listing_watch.notificators` entry-point group, as `email`, `pushover` and `ntfy`.
+It registers its Notificators under the `listing_watch.notificators` entry-point group, as `email`,
+`pushover` and `ntfy`. Notification Profiles store these names, so they must never change.
 
 ## Email
 
@@ -42,9 +37,11 @@ Trial expires after 30 days; a one-time purchase is required to continue. See [P
 
 ## Development
 
+From the repo root, the Core's checks cover this package too:
+
 ```bash
-uv sync
-uv run pytest
+uv sync --group web --group dev
+uv run pytest plugins/notificators/tests --no-cov
 ```
 
 The tests include the Core's Plugin contract check (`listing_watch.contract.check_plugin`).

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 from django import forms
 from django.forms import inlineformset_factory
@@ -29,7 +29,7 @@ def _django_field(config_field: ConfigField) -> forms.Field:
     return forms.CharField(widget=widget, **common)
 
 
-class ConfigFieldsMixin:
+class ConfigFieldsForm(forms.ModelForm):
     """
     Renders, validates and collects the Config Fields of whichever installed Spider or Notificator
     the form's `component_field` (e.g. `spider_name`) chooses, stored as a dict in `config_attr` on
@@ -41,16 +41,6 @@ class ConfigFieldsMixin:
 
     component_field: str
     config_attr: str
-
-    if TYPE_CHECKING:
-        # What the host ModelForm provides.
-        instance: Any
-        fields: dict[str, forms.Field]
-        cleaned_data: dict[str, Any]
-
-        def add_error(self, field: str | None, error: Any) -> None: ...
-
-        def __getitem__(self, name: str) -> forms.BoundField: ...
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -116,7 +106,7 @@ class ConfigFieldsMixin:
         )
 
 
-class QueryForm(ConfigFieldsMixin, forms.ModelForm):
+class QueryForm(ConfigFieldsForm):
     """Create/edit a Query, including the Config Fields its Spider declares."""
 
     component_field = "spider_name"
@@ -181,7 +171,7 @@ class QueryForm(ConfigFieldsMixin, forms.ModelForm):
         return super().save(commit=commit)
 
 
-class NotificationProfileForm(ConfigFieldsMixin, forms.ModelForm):
+class NotificationProfileForm(ConfigFieldsForm):
     """
     Create/edit a reusable NotificationProfile: its identity fields plus the Config Fields its
     Notificator declares, whose values are stored in the Profile's config under each field's key.

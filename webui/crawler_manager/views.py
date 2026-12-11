@@ -54,7 +54,7 @@ def _visible_profiles(request):
 def _render_unavailable(request, template_name: str, form, context: dict) -> HttpResponse:
     """
     The edit page of an Unavailable Query or Notification Profile (`form`'s instance): the form is
-    read-only (see ConfigFieldsMixin), with the reason shown, and nothing is ever saved -- its stored
+    read-only (see ConfigFieldsForm), with the reason shown, and nothing is ever saved -- its stored
     config belongs to a component that isn't installed. A POST gets 409 Conflict.
     """
     return render(

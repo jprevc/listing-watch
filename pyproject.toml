@@ -4,6 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "listing-watch"
+# Never bumped and never published: Listing Watch is deployed from git, and a deploy is named by its
+# commit (SENTRY_RELEASE). See docs/adr/0003-deploy-from-git-without-releases.md.
 version = "5.0.0"
 description = "A self-hosted web app that watches classifieds/listings sites on a schedule and notifies you of new items, with Spiders and Notificators from Plugins."
 readme = "README.md"
@@ -52,11 +54,20 @@ dev = [ "pytest", "pytest-cov", "pytest-django", "pylint", "pre-commit", "black[
 test = [ "pytest", "pytest-cov", "pytest-django",]
 
 [dependency-groups]
-dev = [ "pytest", "pytest-cov", "pytest-django", "pylint", "pre-commit", "black[d]", "ruff", "mypy", "django-stubs[compatible-mypy]",]
-web = [ "django>=5.0,<6", "apscheduler>=3.10,<4", "django-apscheduler>=0.7", "django-htmx>=1.17", "gunicorn>=22", "whitenoise>=6.7", "sentry-sdk[django]>=2,<3",]
+dev = [ "pytest", "pytest-cov", "pytest-django", "pylint", "pre-commit", "black[d]", "ruff", "mypy", "django-stubs[compatible-mypy]", "types-requests",]
+# The web app, with the Notificators from plugins/notificators.
+web = [ "listing-watch-notificators", "django>=5.0,<6", "apscheduler>=3.10,<4", "django-apscheduler>=0.7", "django-htmx>=1.17", "gunicorn>=22", "whitenoise>=6.7", "sentry-sdk[django]>=2,<3",]
 
 [tool.uv]
 default-groups = ["dev"]
+
+# The Notificators Plugin lives in this repo, so a Core change and the Notificator change it needs
+# land and are tested together.
+[tool.uv.workspace]
+members = ["plugins/notificators"]
+
+[tool.uv.sources]
+listing-watch-notificators = { workspace = true }
 
 [tool.setuptools]
 packages = [ "listing_watch",]
@@ -76,9 +87,9 @@ select = ["E", "W", "F", "I", "B", "UP", "SIM"]
 ignore = ["E501"]
 
 [tool.pytest.ini_options]
-addopts = "--cov=listing_watch --cov-report=xml --cov-report=term"
+addopts = "--cov=listing_watch --cov=listing_watch_notificators --cov-report=xml --cov-report=term"
 DJANGO_SETTINGS_MODULE = "webui.settings"
-testpaths = ["tests", "webui"]
+testpaths = ["tests", "webui", "plugins/notificators/tests"]
 pythonpath = ["webui"]
 markers = ["cancel_request_poller: runs the real DB-polling stop signal instead of a never-firing one"]
 

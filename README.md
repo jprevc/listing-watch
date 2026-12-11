@@ -3,8 +3,6 @@
 **A self-hosted web app that watches classifieds and listings sites on a schedule and notifies you the moment something new appears.**
 
 [![Tests](https://github.com/jprevc/listing-watch/actions/workflows/main.yml/badge.svg)](https://github.com/jprevc/listing-watch/actions/workflows/main.yml)
-[![PyPI](https://img.shields.io/pypi/v/listing-watch)](https://pypi.org/project/listing-watch/)
-[![Docker Hub](https://img.shields.io/docker/v/josprevc/listing-watch?sort=semver&label=docker%20hub)](https://hub.docker.com/r/josprevc/listing-watch)
 [![Python 3.12+](https://img.shields.io/badge/python-3.12+-blue.svg)](https://www.python.org/downloads/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
@@ -87,8 +85,8 @@ flowchart LR
 
 The Core is the web UI, the scheduler and the Plugin interface. It ships no Spiders and no Notificators,
 and never imports a concrete one. Everything is discovered at runtime through the `listing_watch.spiders`
-and `listing_watch.notificators` entry-point groups. The public [notificators](https://github.com/jprevc/listing-watch-notificators)
-Plugin provides ntfy, Pushover and Email. The Spiders for real sites live in a private Plugin
+and `listing_watch.notificators` entry-point groups. The [Notificators Plugin](plugins/notificators), a
+separate package in this repo, provides ntfy, Pushover and Email. The Spiders for real sites live in a private Plugin
 ([ADR-0001](docs/adr/0001-split-core-spiders-notificators.md) explains why), which is why this repo comes
 with a demo instead.
 
@@ -108,12 +106,24 @@ with a demo instead.
   Spider as a plain flag.
 - **Docs for decisions, not just code.** [ADRs](docs/adr), a domain glossary ([CONTEXT.md](CONTEXT.md)) and a
   [changelog](CHANGELOG.md).
-- **CI/CD.** Tests, mypy and pylint run on every push. Tagged releases publish to PyPI and Docker Hub.
+- **CI/CD.** Tests, ruff, mypy and pylint run on every push, and the Docker image is built. There are no
+  releases: a merge to `master` is deployed from git ([ADR-0003](docs/adr/0003-deploy-from-git-without-releases.md)).
 
 ## Writing a Spider Plugin
 
 [`demo/plugin`](demo/plugin) is a complete, standard-library-only example. A Plugin is an ordinary Python
-package that depends on `listing-watch>=4,<5`:
+package that depends on `listing-watch`. The Core isn't on PyPI any more (the old 4.x releases there
+are out of date), so depend on it from git:
+
+```toml
+[project]
+dependencies = ["listing-watch"]
+
+[tool.uv.sources]
+listing-watch = { git = "https://github.com/jprevc/listing-watch", branch = "master" }
+```
+
+Then:
 
 1. Subclass **`listing_watch.spiders.Spider`**, set its `name`, and implement `run()` so it returns
    Item dicts. Every Item needs a `title` and a `url`; `price` is optional, and extra keys are allowed.
@@ -129,20 +139,16 @@ package that depends on `listing-watch>=4,<5`:
 4. Check it against the Plugin interface from your tests with
    `listing_watch.contract.check_plugin("my-plugin")`.
 
-The public Docker image has no Spiders. To deploy, build an image `FROM` it that installs your Spider
+The Core's Docker image (`docker build -t listing-watch-core .` in this repo) has no Spiders. To deploy,
+build an image `FROM` it that installs your Spider
 Plugin, plus anything its Spiders need (e.g. a browser). [`demo/Dockerfile`](demo/Dockerfile) does exactly
 that.
 
 ## Notification configuration
 
-Notificators also come from Plugins. The Docker image includes
-[`listing-watch-notificators`](https://github.com/jprevc/listing-watch-notificators), which provides
-**Email** (Gmail SMTP), **Pushover** and **ntfy**; see its README for how to set each one up. For a local
-install, add it next to the Core:
-
-```bash
-uv pip install "listing-watch-notificators>=2,<3"
-```
+Notificators also come from Plugins. This repo's [Notificators Plugin](plugins/notificators) provides
+**Email** (Gmail SMTP), **Pushover** and **ntfy**; see its README for how to set each one up. The Docker
+image and `uv sync --group web` both install it.
 
 Each Notificator is set up once as a reusable **Notification Profile** under "Notification profiles", then
 attached to any Query. Mark a profile as default for its type to have it pre-selected whenever you add a
@@ -157,7 +163,7 @@ nothing is reported.
 | --- | --- |
 | `SENTRY_DSN` | The server's DSN. Reporting is on only when this is non-empty. |
 | `SENTRY_ENVIRONMENT` | Environment name. Default `production`. |
-| `SENTRY_RELEASE` | Release name. Default: the installed `listing_watch` version. |
+| `SENTRY_RELEASE` | Release name, e.g. the deployed commit. Default: the installed `listing_watch` version, which is never bumped. |
 
 Only ERROR logs become events. One failed run logs a WARNING, since it is usually the outside site; a Query
 becoming Failing is one ERROR, grouped by Spider and error class, with no Query name, URL or search terms.
@@ -165,9 +171,8 @@ becoming Failing is one ERROR, grouped by Spider and error class, with no Query 
 ## Running without Docker
 
 ```bash
-uv sync --group web --group dev
-uv pip install "listing-watch-notificators>=2,<3"   # Notificators come from a Plugin
-uv pip install <your Spider Plugin>                  # and so do Spiders, e.g. ./demo/plugin
+uv sync --group web --group dev    # the Core and the Notificators Plugin
+uv pip install <your Spider Plugin>  # Spiders come from a Plugin, e.g. ./demo/plugin
 cd webui
 python manage.py migrate
 python manage.py createsuperuser
@@ -182,7 +187,7 @@ Visit `http://localhost:8000/`.
 
 ```bash
 uv sync --group web --group dev
-uv run pytest
+uv run pytest       # the Core's tests and the Notificators'
 ```
 
 The demo Plugin has its own tests:

@@ -1,0 +1,45 @@
+[build-system]
+requires = ["setuptools"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "listing-watch-notificators"
+# Never bumped and never published: Listing Watch is deployed from git, and a deploy is named by its
+# commit. 2.0.0 is the first version for Core 5; PyPI's 1.0.0 needs Core 4.
+version = "2.0.0"
+description = "Email, Pushover and ntfy Notificators for Listing Watch."
+readme = "README.md"
+requires-python = ">=3.12"
+keywords = ["listing-watch", "notifications", "ntfy", "pushover", "email"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+]
+dependencies = [
+    # The Core in this repo: the uv workspace installs it from the checkout.
+    "listing-watch",
+    "requests>=2.25",
+]
+
+[[project.authors]]
+name = "Jost Prevc"
+email = "jost.prevc@gmail.com"
+
+[project.license]
+text = "MIT"
+
+[project.urls]
+Homepage = "https://github.com/jprevc/listing-watch"
+Repository = "https://github.com/jprevc/listing-watch"
+
+# The entry-point name is the name Notification Profiles store, so it must never change.
+[project.entry-points."listing_watch.notificators"]
+email = "listing_watch_notificators.notificators:EmailNotificator"
+pushover = "listing_watch_notificators.notificators:PushoverNotificator"
+ntfy = "listing_watch_notificators.notificators:NtfyNotificator"
+
+[tool.uv.sources]
+listing-watch = { workspace = true }
+
+[tool.setuptools]
+packages = ["listing_watch_notificators"]

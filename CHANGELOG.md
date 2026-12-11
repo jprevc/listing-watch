@@ -1,8 +1,23 @@
 # Change Log
 
-## [Unreleased]
+There are no releases: `master` is what runs, and changes are listed under the date they were merged
+(see [ADR-0003](docs/adr/0003-deploy-from-git-without-releases.md)). Add new entries under a heading with
+today's date. The versioned sections below are from when the Core was published to PyPI.
 
-## [5.0.0]
+## 2026-12-11
+### Changed
+- No more releases. CI no longer publishes to PyPI or Docker Hub; it builds the Docker image instead.
+  The existing PyPI and Docker Hub releases stay up but are out of date.
+- The Notificators Plugin (Email, Pushover, ntfy) moved into this repo, from
+  `jprevc/listing-watch-notificators`, as `plugins/notificators`. It is still a separate package,
+  installed by `uv sync --group web` and the Docker image, which no longer installs it from PyPI.
+
+### Notificators
+- **Breaking:** needs Core 5.0.0 (below). The Pushover Notificator no longer implements
+  `send_items`; `send_text` splits messages longer than 1024 characters itself, repeating the
+  `Query: ...` header in each part.
+
+## 5.0.0 (never released)
 ### Breaking (Plugin interface)
 - `Notificator.send_items` and `Notificator._format_item` are removed. The Core renders each Query's
   message and calls `send_text(subject, message)`, so a Notificator only implements `send_text`.
@@ -59,3 +74,9 @@
 - Crawler configuration structure in .yaml files
     - Notification settings are now under separate field
     - message_body_format is now set for each notificator separately
+
+## Notificators [1.0.0]
+### Added
+- Email, Pushover and ntfy Notificators, extracted from the Listing Watch Core (released as
+  `listing-watch` 4.0.0) with their history. They keep their names and Config Field keys, so existing
+  Notification Profiles keep working.

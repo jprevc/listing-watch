@@ -32,7 +32,7 @@ An extensible, self-hosted crawler framework: sites to watch, schedules, and not
 - Three Notificators from the public Notificator Plugin: Email (Gmail SMTP), Pushover, ntfy — each configured once as a profile, mixed/matched per query.
 - Scheduling is per-query: simple interval or cron expression.
 - Adding a new source site means writing a new `Spider` subclass in a Plugin, returning Item dicts whose keys match the placeholders used in a profile's `message_body_format`.
-- Distributed as an installable package (PyPI: `listing-watch`) and as Docker images (Docker Hub), open source (MIT license) — published for other self-hosters to run, even though the design target is the maintainer's own household deployment.
+- Open source (MIT license) and runnable by other self-hosters from git (the repo builds its own Docker image), but not released: nothing goes to PyPI or Docker Hub. The design target is the maintainer's own household deployment, which deploys `master`.
 
 ## Brand Commitments
 

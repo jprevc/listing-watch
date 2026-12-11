@@ -7,7 +7,7 @@ name = "listing-watch-demo"
 version = "1.0.0"
 description = "A demo Spider Plugin for Listing Watch, plus the fake classifieds site it crawls."
 requires-python = ">=3.12"
-dependencies = ["listing-watch>=4,<5"]
+dependencies = ["listing-watch>=5,<6"]
 
 [project.license]
 text = "MIT"

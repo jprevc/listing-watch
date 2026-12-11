@@ -37,12 +37,13 @@ pushover = "listing_watch_notificators.notificators:PushoverNotificator"
 ntfy = "listing_watch_notificators.notificators:NtfyNotificator"
 
 [dependency-groups]
-dev = ["pytest", "pytest-cov", "pylint", "pre-commit", "black[d]", "mypy", "types-requests"]
+dev = ["pytest", "pytest-cov", "pylint", "pre-commit", "black[d]", "mypy", "types-requests", "ruff"]
 
 [tool.setuptools]
 packages = ["listing_watch_notificators"]
 
 [tool.mypy]
+python_version = "3.12"
 check_untyped_defs = true
 disallow_any_generics = true
 disallow_incomplete_defs = true
@@ -52,6 +53,13 @@ warn_unused_ignores = true
 
 [tool.black]
 line-length = 120
+
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "B", "UP", "SIM"]
+ignore = ["E501"]
 
 [tool.pytest.ini_options]
 addopts = "--cov=listing_watch_notificators --cov-report=xml --cov-report=term"

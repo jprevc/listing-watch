@@ -18,7 +18,8 @@ Run what CI (`.github/workflows/main.yml`) runs before calling a change done:
 
     uv sync
     uv run pytest
-    uv run mypy listing_watch_notificators
+    uv run ruff check .
+    uv run mypy .
     uv run pylint listing_watch_notificators tests
 
 While iterating, run one test file or test: `uv run pytest tests/test_notificators.py -k <name> --no-cov`.

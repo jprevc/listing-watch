@@ -1,6 +1,7 @@
 """
 Checks this Plugin against the Core's Plugin interface, through its installed entry points.
 """
+
 from __future__ import annotations
 
 from importlib.metadata import distribution

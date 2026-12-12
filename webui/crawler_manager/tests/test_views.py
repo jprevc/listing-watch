@@ -1,21 +1,25 @@
 import re
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from django.contrib.auth.models import User
 from django.contrib.messages import get_messages
+from django.test import Client
 from django.urls import reverse
 from django.utils import timezone
 
+from conftest import InstallPlugins
 from crawler_manager import scheduling
 from crawler_manager.models import CrawlRun, FoundItem, NotificationProfile, Query, QueryNotificationConfig
 from listing_watch.config_field import ConfigField
 from listing_watch.notificators import Notificator
-from listing_watch.spiders import Spider
+from listing_watch.spiders import Spider, SpiderItem
 
 pytestmark = pytest.mark.django_db
 
 
-def _formset_management_data():
+def _formset_management_data() -> dict[str, str]:
     return {
         "notification_configs-TOTAL_FORMS": "0",
         "notification_configs-INITIAL_FORMS": "0",
@@ -24,19 +28,19 @@ def _formset_management_data():
     }
 
 
-def test_query_list_requires_login(client) -> None:
+def test_query_list_requires_login(client: Client) -> None:
     response = client.get(reverse("query_list"))
     assert response.status_code == 302
 
 
-def test_query_list_shows_queries(admin_client) -> None:
+def test_query_list_shows_queries(admin_client: Client) -> None:
     Query.objects.create(name="q1", spider_name="cars", url="https://example.com")
     response = admin_client.get(reverse("query_list"))
     assert response.status_code == 200
     assert b"q1" in response.content
 
 
-def test_query_create_creates_query(admin_client, installed_plugins) -> None:
+def test_query_create_creates_query(admin_client: Client, installed_plugins: InstallPlugins) -> None:
     installed_plugins(spiders={"cars": _PlainSpider})
     data = {
         "name": "new_query",
@@ -52,7 +56,9 @@ def test_query_create_creates_query(admin_client, installed_plugins) -> None:
     assert Query.objects.filter(name="new_query").exists()
 
 
-def test_query_create_sets_owner_to_current_user(admin_client, django_user_model, installed_plugins) -> None:
+def test_query_create_sets_owner_to_current_user(
+    admin_client: Client, django_user_model: type[User], installed_plugins: InstallPlugins
+) -> None:
     installed_plugins(spiders={"cars": _PlainSpider})
     data = {
         "name": "new_query",
@@ -68,7 +74,9 @@ def test_query_create_sets_owner_to_current_user(admin_client, django_user_model
     assert query.user == django_user_model.objects.get(username="admin")
 
 
-def test_query_create_simple_mode_derives_cron_schedule(admin_client, installed_plugins) -> None:
+def test_query_create_simple_mode_derives_cron_schedule(
+    admin_client: Client, installed_plugins: InstallPlugins
+) -> None:
     installed_plugins(spiders={"cars": _PlainSpider})
     data = {
         "name": "new_query",
@@ -87,7 +95,7 @@ def test_query_create_simple_mode_derives_cron_schedule(admin_client, installed_
     assert query.cron_schedule == "*/15 * * * *"
 
 
-def test_query_create_simple_mode_rejects_value_below_floor(admin_client) -> None:
+def test_query_create_simple_mode_rejects_value_below_floor(admin_client: Client) -> None:
     data = {
         "name": "new_query",
         "spider_name": "cars",
@@ -104,7 +112,7 @@ def test_query_create_simple_mode_rejects_value_below_floor(admin_client) -> Non
     assert not Query.objects.filter(name="new_query").exists()
 
 
-def test_query_create_advanced_mode_requires_cron_schedule(admin_client) -> None:
+def test_query_create_advanced_mode_requires_cron_schedule(admin_client: Client) -> None:
     data = {
         "name": "new_query",
         "spider_name": "cars",
@@ -120,7 +128,7 @@ def test_query_create_advanced_mode_requires_cron_schedule(admin_client) -> None
     assert not Query.objects.filter(name="new_query").exists()
 
 
-def test_query_list_only_shows_own_queries_for_non_staff(client, django_user_model) -> None:
+def test_query_list_only_shows_own_queries_for_non_staff(client: Client, django_user_model: type[User]) -> None:
     owner = django_user_model.objects.create_user(username="owner", password="pw")
     other = django_user_model.objects.create_user(username="other", password="pw")
     Query.objects.create(name="mine", spider_name="cars", url="https://example.com", user=owner)
@@ -133,7 +141,7 @@ def test_query_list_only_shows_own_queries_for_non_staff(client, django_user_mod
     assert b"not_mine" not in response.content
 
 
-def test_query_list_shows_all_queries_for_staff(admin_client, django_user_model) -> None:
+def test_query_list_shows_all_queries_for_staff(admin_client: Client, django_user_model: type[User]) -> None:
     owner = django_user_model.objects.create_user(username="owner", password="pw")
     Query.objects.create(name="someone_elses", spider_name="cars", url="https://example.com", user=owner)
 
@@ -142,7 +150,7 @@ def test_query_list_shows_all_queries_for_staff(admin_client, django_user_model)
     assert b"someone_elses" in response.content
 
 
-def test_query_edit_404s_for_non_owner(client, django_user_model) -> None:
+def test_query_edit_404s_for_non_owner(client: Client, django_user_model: type[User]) -> None:
     owner = django_user_model.objects.create_user(username="owner", password="pw")
     other = django_user_model.objects.create_user(username="other", password="pw")
     query = Query.objects.create(name="q1", spider_name="cars", url="https://example.com", user=owner)
@@ -153,7 +161,7 @@ def test_query_edit_404s_for_non_owner(client, django_user_model) -> None:
     assert response.status_code == 404
 
 
-def test_query_delete_404s_for_non_owner(client, django_user_model) -> None:
+def test_query_delete_404s_for_non_owner(client: Client, django_user_model: type[User]) -> None:
     owner = django_user_model.objects.create_user(username="owner", password="pw")
     other = django_user_model.objects.create_user(username="other", password="pw")
     query = Query.objects.create(name="q1", spider_name="cars", url="https://example.com", user=owner)
@@ -165,7 +173,7 @@ def test_query_delete_404s_for_non_owner(client, django_user_model) -> None:
     assert Query.objects.filter(pk=query.pk).exists()
 
 
-def test_query_run_now_triggers_manual_run(admin_client, monkeypatch) -> None:
+def test_query_run_now_triggers_manual_run(admin_client: Client, monkeypatch: pytest.MonkeyPatch) -> None:
     query = Query.objects.create(name="q1", spider_name="cars", url="https://example.com")
 
     calls = []
@@ -177,7 +185,7 @@ def test_query_run_now_triggers_manual_run(admin_client, monkeypatch) -> None:
     assert calls == [query.id]
 
 
-def test_query_stop_run_sets_cancel_requested_on_running_run(admin_client) -> None:
+def test_query_stop_run_sets_cancel_requested_on_running_run(admin_client: Client) -> None:
     query = Query.objects.create(name="q1", spider_name="cars", url="https://example.com")
     run = CrawlRun.objects.create(
         query=query,
@@ -194,7 +202,7 @@ def test_query_stop_run_sets_cancel_requested_on_running_run(admin_client) -> No
     assert run.cancel_requested is True
 
 
-def test_query_stop_run_is_a_noop_without_a_running_run(admin_client) -> None:
+def test_query_stop_run_is_a_noop_without_a_running_run(admin_client: Client) -> None:
     query = Query.objects.create(name="q1", spider_name="cars", url="https://example.com")
     run = CrawlRun.objects.create(
         query=query,
@@ -211,7 +219,7 @@ def test_query_stop_run_is_a_noop_without_a_running_run(admin_client) -> None:
     assert run.cancel_requested is False
 
 
-def test_query_delete_removes_query(admin_client) -> None:
+def test_query_delete_removes_query(admin_client: Client) -> None:
     query = Query.objects.create(name="q1", spider_name="cars", url="https://example.com")
 
     response = admin_client.post(reverse("query_delete", args=[query.pk]))
@@ -233,7 +241,7 @@ def _make_item(query: Query, *, run: CrawlRun | None, last_seen_run: CrawlRun | 
     )
 
 
-def test_found_item_list_run_kind_new_shows_only_items_created_by_that_run(admin_client) -> None:
+def test_found_item_list_run_kind_new_shows_only_items_created_by_that_run(admin_client: Client) -> None:
     query = Query.objects.create(name="q1", spider_name="cars", url="https://example.com")
     run = CrawlRun.objects.create(
         query=query, query_name=query.name, spider_name=query.spider_name, trigger=CrawlRun.Trigger.MANUAL
@@ -244,14 +252,14 @@ def test_found_item_list_run_kind_new_shows_only_items_created_by_that_run(admin
     new_item = _make_item(query, run=run, last_seen_run=run, suffix="new")
     older_item = _make_item(query, run=older_run, last_seen_run=run, suffix="older")
 
-    response = admin_client.get(reverse("found_item_list"), {"run": run.pk, "run_kind": "new"})
+    response = admin_client.get(reverse("found_item_list"), {"run": str(run.pk), "run_kind": "new"})
 
     content = response.content.decode()
     assert new_item.title in content
     assert older_item.title not in content
 
 
-def test_found_item_list_run_kind_found_shows_new_and_reencountered_items(admin_client) -> None:
+def test_found_item_list_run_kind_found_shows_new_and_reencountered_items(admin_client: Client) -> None:
     query = Query.objects.create(name="q1", spider_name="cars", url="https://example.com")
     run = CrawlRun.objects.create(
         query=query, query_name=query.name, spider_name=query.spider_name, trigger=CrawlRun.Trigger.MANUAL
@@ -263,7 +271,7 @@ def test_found_item_list_run_kind_found_shows_new_and_reencountered_items(admin_
     reencountered_item = _make_item(query, run=older_run, last_seen_run=run, suffix="reencountered")
     unrelated_item = _make_item(query, run=older_run, last_seen_run=older_run, suffix="unrelated")
 
-    response = admin_client.get(reverse("found_item_list"), {"run": run.pk, "run_kind": "found"})
+    response = admin_client.get(reverse("found_item_list"), {"run": str(run.pk), "run_kind": "found"})
 
     content = response.content.decode()
     assert new_item.title in content
@@ -271,7 +279,7 @@ def test_found_item_list_run_kind_found_shows_new_and_reencountered_items(admin_
     assert unrelated_item.title not in content
 
 
-def test_found_item_list_only_shows_own_items_for_non_staff(client, django_user_model) -> None:
+def test_found_item_list_only_shows_own_items_for_non_staff(client: Client, django_user_model: type[User]) -> None:
     owner = django_user_model.objects.create_user(username="owner", password="pw")
     other = django_user_model.objects.create_user(username="other", password="pw")
     my_query = Query.objects.create(name="mine", spider_name="cars", url="https://example.com", user=owner)
@@ -303,7 +311,9 @@ def test_found_item_list_only_shows_own_items_for_non_staff(client, django_user_
     assert their_item.title not in content
 
 
-def test_query_create_attaches_selected_profile(admin_client, django_user_model, installed_plugins) -> None:
+def test_query_create_attaches_selected_profile(
+    admin_client: Client, django_user_model: type[User], installed_plugins: InstallPlugins
+) -> None:
     installed_plugins(spiders={"cars": _PlainSpider})
     user = django_user_model.objects.get(username="admin")
     profile = NotificationProfile.objects.create(
@@ -330,7 +340,7 @@ def test_query_create_attaches_selected_profile(admin_client, django_user_model,
     assert query.notification_configs.filter(profile=profile).exists()
 
 
-def test_query_create_rejects_another_users_profile(admin_client, django_user_model) -> None:
+def test_query_create_rejects_another_users_profile(admin_client: Client, django_user_model: type[User]) -> None:
     other = django_user_model.objects.create_user(username="other", password="pw")
     other_profile = NotificationProfile.objects.create(
         user=other, name="Theirs", notificator_name="ntfy", config={"topic": "t"}
@@ -355,7 +365,7 @@ def test_query_create_rejects_another_users_profile(admin_client, django_user_mo
     assert not Query.objects.filter(name="new_query").exists()
 
 
-def test_query_create_get_preselects_default_profiles(admin_client, django_user_model) -> None:
+def test_query_create_get_preselects_default_profiles(admin_client: Client, django_user_model: type[User]) -> None:
     user = django_user_model.objects.get(username="admin")
     default_profile = NotificationProfile.objects.create(
         user=user, name="Default ntfy", notificator_name="ntfy", config={"topic": "t"}, is_default=True
@@ -369,12 +379,12 @@ def test_query_create_get_preselects_default_profiles(admin_client, django_user_
     assert preselected == [default_profile.pk]
 
 
-def test_profile_list_requires_login(client) -> None:
+def test_profile_list_requires_login(client: Client) -> None:
     response = client.get(reverse("profile_list"))
     assert response.status_code == 302
 
 
-def test_profile_list_only_shows_own_profiles(client, django_user_model) -> None:
+def test_profile_list_only_shows_own_profiles(client: Client, django_user_model: type[User]) -> None:
     owner = django_user_model.objects.create_user(username="owner", password="pw")
     other = django_user_model.objects.create_user(username="other", password="pw")
     NotificationProfile.objects.create(user=owner, name="Mine", notificator_name="ntfy", config={"topic": "t"})
@@ -388,7 +398,9 @@ def test_profile_list_only_shows_own_profiles(client, django_user_model) -> None
     assert "Theirs" not in content
 
 
-def test_profile_list_hides_other_users_profiles_even_for_staff(admin_client, django_user_model) -> None:
+def test_profile_list_hides_other_users_profiles_even_for_staff(
+    admin_client: Client, django_user_model: type[User]
+) -> None:
     other = django_user_model.objects.create_user(username="other", password="pw")
     NotificationProfile.objects.create(user=other, name="Theirs", notificator_name="ntfy", config={"topic": "t"})
 
@@ -397,7 +409,7 @@ def test_profile_list_hides_other_users_profiles_even_for_staff(admin_client, dj
     assert b"Theirs" not in response.content
 
 
-def test_profile_edit_404s_for_non_owner(client, django_user_model) -> None:
+def test_profile_edit_404s_for_non_owner(client: Client, django_user_model: type[User]) -> None:
     owner = django_user_model.objects.create_user(username="owner", password="pw")
     other = django_user_model.objects.create_user(username="other", password="pw")
     profile = NotificationProfile.objects.create(
@@ -410,7 +422,7 @@ def test_profile_edit_404s_for_non_owner(client, django_user_model) -> None:
     assert response.status_code == 404
 
 
-def test_profile_delete_removes_unused_profile(admin_client, django_user_model) -> None:
+def test_profile_delete_removes_unused_profile(admin_client: Client, django_user_model: type[User]) -> None:
     user = django_user_model.objects.get(username="admin")
     profile = NotificationProfile.objects.create(user=user, name="Mine", notificator_name="ntfy", config={"topic": "t"})
 
@@ -420,7 +432,7 @@ def test_profile_delete_removes_unused_profile(admin_client, django_user_model) 
     assert not NotificationProfile.objects.filter(pk=profile.pk).exists()
 
 
-def test_profile_delete_blocked_when_attached_to_a_query(admin_client, django_user_model) -> None:
+def test_profile_delete_blocked_when_attached_to_a_query(admin_client: Client, django_user_model: type[User]) -> None:
     user = django_user_model.objects.get(username="admin")
     profile = NotificationProfile.objects.create(user=user, name="Mine", notificator_name="ntfy", config={"topic": "t"})
     query = Query.objects.create(name="q1", spider_name="cars", url="https://example.com", user=user)
@@ -459,7 +471,9 @@ def _profile_data(**config_values: str) -> dict[str, str]:
     return data
 
 
-def test_profile_form_renders_the_notificators_config_fields(admin_client, installed_plugins) -> None:
+def test_profile_form_renders_the_notificators_config_fields(
+    admin_client: Client, installed_plugins: InstallPlugins
+) -> None:
     installed_plugins(notificators={"pigeon": _ConfiguredNotificator})
 
     response = admin_client.get(reverse("profile_create"))
@@ -474,7 +488,7 @@ def test_profile_form_renders_the_notificators_config_fields(admin_client, insta
 
 
 def test_profile_form_shows_only_the_chosen_notificators_fields(
-    admin_client, django_user_model, installed_plugins
+    admin_client: Client, django_user_model: type[User], installed_plugins: InstallPlugins
 ) -> None:
     installed_plugins(notificators={"pigeon": _ConfiguredNotificator, "smoke": _OtherConfiguredNotificator})
     user = django_user_model.objects.get(username="admin")
@@ -490,7 +504,7 @@ def test_profile_form_shows_only_the_chosen_notificators_fields(
 
 
 def test_profile_create_sets_owner_and_saves_config_under_config_field_keys(
-    admin_client, django_user_model, installed_plugins
+    admin_client: Client, django_user_model: type[User], installed_plugins: InstallPlugins
 ) -> None:
     installed_plugins(notificators={"pigeon": _ConfiguredNotificator, "smoke": _OtherConfiguredNotificator})
 
@@ -505,7 +519,9 @@ def test_profile_create_sets_owner_and_saves_config_under_config_field_keys(
     assert profile.config == {"roost": "loft", "api_key": "s3cret", "speed": "slow"}
 
 
-def test_profile_create_rejects_missing_required_config_field(admin_client, installed_plugins) -> None:
+def test_profile_create_rejects_missing_required_config_field(
+    admin_client: Client, installed_plugins: InstallPlugins
+) -> None:
     installed_plugins(notificators={"pigeon": _ConfiguredNotificator, "smoke": _OtherConfiguredNotificator})
 
     response = admin_client.post(reverse("profile_create"), _profile_data(api_key="s3cret"))
@@ -515,7 +531,9 @@ def test_profile_create_rejects_missing_required_config_field(admin_client, inst
     assert not NotificationProfile.objects.filter(name="Carrier").exists()
 
 
-def test_profile_create_rejects_a_value_outside_the_choices(admin_client, installed_plugins) -> None:
+def test_profile_create_rejects_a_value_outside_the_choices(
+    admin_client: Client, installed_plugins: InstallPlugins
+) -> None:
     installed_plugins(notificators={"pigeon": _ConfiguredNotificator})
 
     response = admin_client.post(reverse("profile_create"), _profile_data(roost="loft", speed="warp"))
@@ -524,7 +542,9 @@ def test_profile_create_rejects_a_value_outside_the_choices(admin_client, instal
     assert "pigeon__speed" in response.context["form"].errors
 
 
-def test_profile_edit_shows_stored_config_including_secrets(admin_client, django_user_model, installed_plugins) -> None:
+def test_profile_edit_shows_stored_config_including_secrets(
+    admin_client: Client, django_user_model: type[User], installed_plugins: InstallPlugins
+) -> None:
     installed_plugins(notificators={"pigeon": _ConfiguredNotificator})
     user = django_user_model.objects.get(username="admin")
     profile = NotificationProfile.objects.create(
@@ -539,7 +559,7 @@ def test_profile_edit_shows_stored_config_including_secrets(admin_client, django
 
 
 def test_existing_profile_saves_without_changing_its_config_keys(
-    admin_client, django_user_model, installed_plugins
+    admin_client: Client, django_user_model: type[User], installed_plugins: InstallPlugins
 ) -> None:
     installed_plugins(notificators={"pigeon": _ConfiguredNotificator})
     user = django_user_model.objects.get(username="admin")
@@ -571,7 +591,7 @@ class _FailingNotificator(Notificator):
 
 
 def test_profile_test_sends_via_the_profiles_own_notificator_and_config(
-    admin_client, django_user_model, installed_plugins
+    admin_client: Client, django_user_model: type[User], installed_plugins: InstallPlugins
 ) -> None:
     user = django_user_model.objects.get(username="admin")
     profile = NotificationProfile.objects.create(
@@ -592,7 +612,9 @@ def test_profile_test_sends_via_the_profiles_own_notificator_and_config(
     assert message_obj.level_tag == "success"
 
 
-def test_profile_test_shows_failure_as_an_error_message(admin_client, django_user_model, installed_plugins) -> None:
+def test_profile_test_shows_failure_as_an_error_message(
+    admin_client: Client, django_user_model: type[User], installed_plugins: InstallPlugins
+) -> None:
     user = django_user_model.objects.get(username="admin")
     profile = NotificationProfile.objects.create(
         user=user, name="Mine", notificator_name="pigeon", config={"topic": "my-topic"}
@@ -607,7 +629,7 @@ def test_profile_test_shows_failure_as_an_error_message(admin_client, django_use
     assert "boom" in str(message_obj)
 
 
-def test_profile_test_404s_for_non_owner(client, django_user_model) -> None:
+def test_profile_test_404s_for_non_owner(client: Client, django_user_model: type[User]) -> None:
     owner = django_user_model.objects.create_user(username="owner", password="pw")
     other = django_user_model.objects.create_user(username="other", password="pw")
     profile = NotificationProfile.objects.create(
@@ -620,7 +642,7 @@ def test_profile_test_404s_for_non_owner(client, django_user_model) -> None:
     assert response.status_code == 404
 
 
-def test_profile_test_requires_post(admin_client, django_user_model) -> None:
+def test_profile_test_requires_post(admin_client: Client, django_user_model: type[User]) -> None:
     user = django_user_model.objects.get(username="admin")
     profile = NotificationProfile.objects.create(user=user, name="Mine", notificator_name="ntfy", config={"topic": "t"})
 
@@ -630,7 +652,7 @@ def test_profile_test_requires_post(admin_client, django_user_model) -> None:
 
 
 def test_setting_a_profile_as_default_via_edit_clears_the_previous_default(
-    admin_client, django_user_model, installed_plugins
+    admin_client: Client, django_user_model: type[User], installed_plugins: InstallPlugins
 ) -> None:
     installed_plugins(notificators={"pigeon": _ConfiguredNotificator})
     user = django_user_model.objects.get(username="admin")
@@ -653,7 +675,7 @@ def test_setting_a_profile_as_default_via_edit_clears_the_previous_default(
     assert second.is_default is True
 
 
-def test_profile_options_json_only_lists_own_profiles(client, django_user_model) -> None:
+def test_profile_options_json_only_lists_own_profiles(client: Client, django_user_model: type[User]) -> None:
     owner = django_user_model.objects.create_user(username="owner", password="pw")
     other = django_user_model.objects.create_user(username="other", password="pw")
     NotificationProfile.objects.create(user=owner, name="Mine", notificator_name="ntfy", config={"topic": "t"})
@@ -666,7 +688,7 @@ def test_profile_options_json_only_lists_own_profiles(client, django_user_model)
     assert names == ["Mine"]
 
 
-def test_run_history_list_only_shows_own_runs_for_non_staff(client, django_user_model) -> None:
+def test_run_history_list_only_shows_own_runs_for_non_staff(client: Client, django_user_model: type[User]) -> None:
     owner = django_user_model.objects.create_user(username="owner", password="pw")
     other = django_user_model.objects.create_user(username="other", password="pw")
     my_query = Query.objects.create(name="mine", spider_name="cars", url="https://example.com", user=owner)
@@ -706,7 +728,9 @@ def _run_with_pending_deliveries(query: Query) -> CrawlRun:
     )
 
 
-def test_run_history_list_shows_pending_deliveries_and_delivery_errors_on_a_successful_run(admin_client) -> None:
+def test_run_history_list_shows_pending_deliveries_and_delivery_errors_on_a_successful_run(
+    admin_client: Client,
+) -> None:
     _run_with_pending_deliveries(Query.objects.create(name="q1", spider_name="cars", url="https://example.com"))
 
     response = admin_client.get(reverse("run_history_list"))
@@ -717,7 +741,7 @@ def test_run_history_list_shows_pending_deliveries_and_delivery_errors_on_a_succ
     assert "old smoke (smoke): Skipped (Unavailable)" in content
 
 
-def test_query_list_shows_the_latest_runs_delivery_errors(admin_client) -> None:
+def test_query_list_shows_the_latest_runs_delivery_errors(admin_client: Client) -> None:
     _run_with_pending_deliveries(Query.objects.create(name="q1", spider_name="cars", url="https://example.com"))
 
     response = admin_client.get(reverse("query_list"))
@@ -734,14 +758,14 @@ class _ConfiguredSpider(Spider):
         ConfigField(key="api_key", label="API key", secret=True),
     )
 
-    def run(self, max_pages=None, should_stop=None):
+    def run(self, max_pages: int | None = None, should_stop: Callable[[], bool] | None = None) -> list[SpiderItem]:
         return []
 
 
 class _PlainSpider(Spider):
     name = "bikes"
 
-    def run(self, max_pages=None, should_stop=None):
+    def run(self, max_pages: int | None = None, should_stop: Callable[[], bool] | None = None) -> list[SpiderItem]:
         return []
 
 
@@ -758,7 +782,7 @@ def _query_data(spider_name: str = "cars", **config_values: str) -> dict[str, st
     return data
 
 
-def test_query_form_renders_the_spiders_config_fields(admin_client, installed_plugins) -> None:
+def test_query_form_renders_the_spiders_config_fields(admin_client: Client, installed_plugins: InstallPlugins) -> None:
     installed_plugins(spiders={"cars": _ConfiguredSpider, "bikes": _PlainSpider})
 
     response = admin_client.get(reverse("query_create"))
@@ -769,7 +793,9 @@ def test_query_form_renders_the_spiders_config_fields(admin_client, installed_pl
     assert 'type="password" name="cars__api_key"' in content
 
 
-def test_query_form_for_a_spider_without_config_fields_adds_nothing(admin_client, installed_plugins) -> None:
+def test_query_form_for_a_spider_without_config_fields_adds_nothing(
+    admin_client: Client, installed_plugins: InstallPlugins
+) -> None:
     installed_plugins(spiders={"bikes": _PlainSpider})
 
     response = admin_client.get(reverse("query_create"))
@@ -777,7 +803,9 @@ def test_query_form_for_a_spider_without_config_fields_adds_nothing(admin_client
     assert 'class="spider-config-fields"' not in response.content.decode()
 
 
-def test_query_create_saves_spider_config_under_config_field_keys(admin_client, installed_plugins) -> None:
+def test_query_create_saves_spider_config_under_config_field_keys(
+    admin_client: Client, installed_plugins: InstallPlugins
+) -> None:
     installed_plugins(spiders={"cars": _ConfiguredSpider, "bikes": _PlainSpider})
 
     response = admin_client.post(reverse("query_create"), _query_data(region="north", api_key="s3cret"))
@@ -786,7 +814,9 @@ def test_query_create_saves_spider_config_under_config_field_keys(admin_client, 
     assert Query.objects.get(name="new_query").spider_config == {"region": "north", "api_key": "s3cret"}
 
 
-def test_query_create_rejects_missing_required_spider_config_field(admin_client, installed_plugins) -> None:
+def test_query_create_rejects_missing_required_spider_config_field(
+    admin_client: Client, installed_plugins: InstallPlugins
+) -> None:
     installed_plugins(spiders={"cars": _ConfiguredSpider, "bikes": _PlainSpider})
 
     response = admin_client.post(reverse("query_create"), _query_data(api_key="s3cret"))
@@ -796,7 +826,9 @@ def test_query_create_rejects_missing_required_spider_config_field(admin_client,
     assert not Query.objects.filter(name="new_query").exists()
 
 
-def test_query_create_ignores_config_fields_of_a_spider_not_chosen(admin_client, installed_plugins) -> None:
+def test_query_create_ignores_config_fields_of_a_spider_not_chosen(
+    admin_client: Client, installed_plugins: InstallPlugins
+) -> None:
     installed_plugins(spiders={"cars": _ConfiguredSpider, "bikes": _PlainSpider})
 
     response = admin_client.post(reverse("query_create"), {**_query_data("bikes"), "cars__api_key": "ignored"})
@@ -805,7 +837,7 @@ def test_query_create_ignores_config_fields_of_a_spider_not_chosen(admin_client,
     assert Query.objects.get(name="new_query").spider_config == {}
 
 
-def test_query_edit_shows_stored_spider_config(admin_client, installed_plugins) -> None:
+def test_query_edit_shows_stored_spider_config(admin_client: Client, installed_plugins: InstallPlugins) -> None:
     installed_plugins(spiders={"cars": _ConfiguredSpider, "bikes": _PlainSpider})
     query = Query.objects.create(
         name="q1", spider_name="cars", url="https://example.com", spider_config={"region": "north", "api_key": "s3cret"}
@@ -819,7 +851,9 @@ def test_query_edit_shows_stored_spider_config(admin_client, installed_plugins) 
     assert '<div class="spider-config-fields" data-spider="cars" >' in content
 
 
-def test_query_edit_switching_spider_drops_the_old_spider_config(admin_client, installed_plugins) -> None:
+def test_query_edit_switching_spider_drops_the_old_spider_config(
+    admin_client: Client, installed_plugins: InstallPlugins
+) -> None:
     installed_plugins(spiders={"cars": _ConfiguredSpider, "bikes": _PlainSpider})
     query = Query.objects.create(
         name="new_query", spider_name="cars", url="https://example.com", spider_config={"region": "north"}
@@ -833,7 +867,9 @@ def test_query_edit_switching_spider_drops_the_old_spider_config(admin_client, i
     assert query.spider_config == {}
 
 
-def test_query_list_marks_an_unavailable_query_and_names_the_missing_spider(admin_client, installed_plugins) -> None:
+def test_query_list_marks_an_unavailable_query_and_names_the_missing_spider(
+    admin_client: Client, installed_plugins: InstallPlugins
+) -> None:
     installed_plugins(spiders={"bikes": _PlainSpider})
     Query.objects.create(name="old_cars", spider_name="cars", url="https://example.com")
     Query.objects.create(name="new_bikes", spider_name="bikes", url="https://example.com")
@@ -845,7 +881,9 @@ def test_query_list_marks_an_unavailable_query_and_names_the_missing_spider(admi
     assert "No installed Plugin provides a Spider named &#x27;cars&#x27;." in content
 
 
-def test_query_edit_of_an_unavailable_query_is_read_only_with_an_explanation(admin_client, installed_plugins) -> None:
+def test_query_edit_of_an_unavailable_query_is_read_only_with_an_explanation(
+    admin_client: Client, installed_plugins: InstallPlugins
+) -> None:
     installed_plugins(spiders={"bikes": _PlainSpider})
     query = Query.objects.create(name="old_cars", spider_name="cars", url="https://example.com")
 
@@ -859,7 +897,9 @@ def test_query_edit_of_an_unavailable_query_is_read_only_with_an_explanation(adm
     assert ">Save</button>" not in content
 
 
-def test_query_edit_post_to_an_unavailable_query_does_not_change_it(admin_client, installed_plugins) -> None:
+def test_query_edit_post_to_an_unavailable_query_does_not_change_it(
+    admin_client: Client, installed_plugins: InstallPlugins
+) -> None:
     installed_plugins(spiders={"bikes": _PlainSpider})
     query = Query.objects.create(name="old_cars", spider_name="cars", url="https://example.com")
 
@@ -870,7 +910,7 @@ def test_query_edit_post_to_an_unavailable_query_does_not_change_it(admin_client
     assert (query.name, query.spider_name) == ("old_cars", "cars")
 
 
-def test_query_delete_removes_an_unavailable_query(admin_client, installed_plugins) -> None:
+def test_query_delete_removes_an_unavailable_query(admin_client: Client, installed_plugins: InstallPlugins) -> None:
     installed_plugins(spiders={"bikes": _PlainSpider})
     query = Query.objects.create(name="old_cars", spider_name="cars", url="https://example.com")
 
@@ -881,7 +921,7 @@ def test_query_delete_removes_an_unavailable_query(admin_client, installed_plugi
 
 
 def test_query_run_now_on_an_unavailable_query_records_a_failed_run(
-    admin_client, installed_plugins, monkeypatch
+    admin_client: Client, installed_plugins: InstallPlugins, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     installed_plugins(spiders={"bikes": _PlainSpider})
     query = Query.objects.create(name="old_cars", spider_name="cars", url="https://example.com")
@@ -899,7 +939,7 @@ def test_query_run_now_on_an_unavailable_query_records_a_failed_run(
 
 
 def test_profile_list_marks_an_unavailable_profile_and_names_the_missing_notificator(
-    admin_client, django_user_model, installed_plugins
+    admin_client: Client, django_user_model: type[User], installed_plugins: InstallPlugins
 ) -> None:
     installed_plugins(notificators={"pigeon": _ConfiguredNotificator})
     user = django_user_model.objects.get(username="admin")
@@ -914,7 +954,7 @@ def test_profile_list_marks_an_unavailable_profile_and_names_the_missing_notific
 
 
 def test_profile_edit_of_an_unavailable_profile_is_read_only_with_an_explanation(
-    admin_client, django_user_model, installed_plugins
+    admin_client: Client, django_user_model: type[User], installed_plugins: InstallPlugins
 ) -> None:
     installed_plugins(notificators={"pigeon": _ConfiguredNotificator})
     user = django_user_model.objects.get(username="admin")
@@ -933,7 +973,7 @@ def test_profile_edit_of_an_unavailable_profile_is_read_only_with_an_explanation
 
 
 def test_profile_edit_post_to_an_unavailable_profile_keeps_its_config(
-    admin_client, django_user_model, installed_plugins
+    admin_client: Client, django_user_model: type[User], installed_plugins: InstallPlugins
 ) -> None:
     installed_plugins(notificators={"pigeon": _ConfiguredNotificator})
     user = django_user_model.objects.get(username="admin")
@@ -949,7 +989,7 @@ def test_profile_edit_post_to_an_unavailable_profile_keeps_its_config(
 
 
 def test_profile_test_on_an_unavailable_profile_says_the_plugin_is_not_installed(
-    admin_client, django_user_model, installed_plugins
+    admin_client: Client, django_user_model: type[User], installed_plugins: InstallPlugins
 ) -> None:
     installed_plugins(notificators={"pigeon": _ConfiguredNotificator})
     user = django_user_model.objects.get(username="admin")
@@ -969,7 +1009,7 @@ def test_profile_test_on_an_unavailable_profile_says_the_plugin_is_not_installed
 
 
 def test_query_form_lists_the_guaranteed_item_fields_for_a_spider_that_declares_none(
-    admin_client, installed_plugins
+    admin_client: Client, installed_plugins: InstallPlugins
 ) -> None:
     installed_plugins(spiders={"bikes": _PlainSpider})
 
@@ -980,7 +1020,9 @@ def test_query_form_lists_the_guaranteed_item_fields_for_a_spider_that_declares_
     )
 
 
-def test_query_list_marks_a_failing_query_with_how_long_it_has_been_failing(admin_client, installed_plugins) -> None:
+def test_query_list_marks_a_failing_query_with_how_long_it_has_been_failing(
+    admin_client: Client, installed_plugins: InstallPlugins
+) -> None:
     installed_plugins(spiders={"cars": _ConfiguredSpider})
     query = Query.objects.create(name="q1", spider_name="cars", url="https://example.com")
     query.failing_since = timezone.now() - timedelta(days=3)
@@ -992,7 +1034,9 @@ def test_query_list_marks_a_failing_query_with_how_long_it_has_been_failing(admi
     assert re.search(r'<span class="badge badge-failed" title="[^"]+">Failing</span>\s*since 3\xa0days ago', content)
 
 
-def test_query_list_shows_no_failing_marker_for_a_query_that_is_not_failing(admin_client, installed_plugins) -> None:
+def test_query_list_shows_no_failing_marker_for_a_query_that_is_not_failing(
+    admin_client: Client, installed_plugins: InstallPlugins
+) -> None:
     installed_plugins(spiders={"cars": _ConfiguredSpider})
     query = Query.objects.create(name="q1", spider_name="cars", url="https://example.com")
     CrawlRun.objects.create(query=query, query_name=query.name, status=CrawlRun.Status.FAILED, error_message="timeout")
@@ -1005,7 +1049,7 @@ def test_query_list_shows_no_failing_marker_for_a_query_that_is_not_failing(admi
 
 
 def test_query_list_shows_only_the_unavailable_badge_for_an_unavailable_failing_query(
-    admin_client, installed_plugins
+    admin_client: Client, installed_plugins: InstallPlugins
 ) -> None:
     installed_plugins(spiders={})
     query = Query.objects.create(name="q1", spider_name="cars", url="https://example.com")
@@ -1020,7 +1064,7 @@ def test_query_list_shows_only_the_unavailable_badge_for_an_unavailable_failing_
 
 
 def test_query_run_status_includes_the_failing_marker_only_while_the_query_is_failing(
-    admin_client, installed_plugins
+    admin_client: Client, installed_plugins: InstallPlugins
 ) -> None:
     installed_plugins(spiders={"cars": _ConfiguredSpider})
     query = Query.objects.create(name="q1", spider_name="cars", url="https://example.com")
@@ -1036,7 +1080,9 @@ def test_query_run_status_includes_the_failing_marker_only_while_the_query_is_fa
     assert "Failing" not in recovered
 
 
-def test_query_list_puts_the_exact_failing_since_time_in_the_marker_tooltip(admin_client, installed_plugins) -> None:
+def test_query_list_puts_the_exact_failing_since_time_in_the_marker_tooltip(
+    admin_client: Client, installed_plugins: InstallPlugins
+) -> None:
     installed_plugins(spiders={"cars": _ConfiguredSpider})
     query = Query.objects.create(name="q1", spider_name="cars", url="https://example.com")
     query.failing_since = datetime(2026, 1, 10, 9, 30, 15, tzinfo=UTC)
@@ -1048,7 +1094,7 @@ def test_query_list_puts_the_exact_failing_since_time_in_the_marker_tooltip(admi
 
 
 def test_query_run_status_leaves_out_the_failing_marker_for_an_unavailable_query(
-    admin_client, installed_plugins
+    admin_client: Client, installed_plugins: InstallPlugins
 ) -> None:
     installed_plugins(spiders={})
     query = Query.objects.create(name="q1", spider_name="cars", url="https://example.com")

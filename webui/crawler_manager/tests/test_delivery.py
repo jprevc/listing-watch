@@ -4,6 +4,7 @@ from datetime import timedelta
 import pytest
 from django.utils import timezone
 
+from conftest import InstallPlugins
 from crawler_manager.delivery import CLAIM_TIMEOUT, DeliveryOutcome, deliver
 from crawler_manager.models import Delivery, FoundItem, NotificationProfile, Query, QueryNotificationConfig
 from listing_watch.notificators import Notificator
@@ -22,7 +23,7 @@ class _Pigeon(Notificator):
 
 
 @pytest.fixture(name="sent")
-def sent_fixture(installed_plugins) -> list[tuple[str, str]]:
+def sent_fixture(installed_plugins: InstallPlugins) -> list[tuple[str, str]]:
     _Pigeon.sent = []
     installed_plugins(notificators={"pigeon": _Pigeon})
     return _Pigeon.sent
@@ -33,7 +34,9 @@ def query_fixture() -> Query:
     return Query.objects.create(name="cars", spider_name="cars", url="https://example.com")
 
 
-def _attach(query: Query, name: str, notificator_name: str = "pigeon", message_body_format: str = "{title}"):
+def _attach(
+    query: Query, name: str, notificator_name: str = "pigeon", message_body_format: str = "{title}"
+) -> QueryNotificationConfig:
     profile = NotificationProfile.objects.create(name=name, notificator_name=notificator_name, config={})
     return QueryNotificationConfig.objects.create(query=query, profile=profile, message_body_format=message_body_format)
 
@@ -49,7 +52,7 @@ def _item(query: Query, title: str, /, **payload: str) -> FoundItem:
     )
 
 
-def test_sends_new_items_to_an_attached_profile(query: Query, sent) -> None:
+def test_sends_new_items_to_an_attached_profile(query: Query, sent: list[tuple[str, str]]) -> None:
     _attach(query, "carrier")
 
     outcome = deliver(query, [_item(query, "a"), _item(query, "b")])
@@ -58,7 +61,7 @@ def test_sends_new_items_to_an_attached_profile(query: Query, sent) -> None:
     assert outcome == DeliveryOutcome(pending_count=0, errors={})
 
 
-def test_names_items_by_the_query_even_if_the_spider_set_its_own(query: Query, sent) -> None:
+def test_names_items_by_the_query_even_if_the_spider_set_its_own(query: Query, sent: list[tuple[str, str]]) -> None:
     _attach(query, "carrier", message_body_format="{title} ({query})")
 
     deliver(query, [_item(query, "a", query="something else")])
@@ -80,7 +83,7 @@ class _Smoke(Notificator):
 
 
 def test_a_profile_that_failed_receives_its_items_once_it_recovers_and_the_others_get_nothing_again(
-    query: Query, installed_plugins
+    query: Query, installed_plugins: InstallPlugins
 ) -> None:
     _Pigeon.sent, _Smoke.sent, _Smoke.down = [], [], True
     installed_plugins(notificators={"pigeon": _Pigeon, "smoke": _Smoke})
@@ -107,7 +110,9 @@ def test_a_profile_that_failed_receives_its_items_once_it_recovers_and_the_other
     assert third == DeliveryOutcome(pending_count=0, errors={})
 
 
-def test_skips_an_unavailable_profile_and_keeps_its_deliveries_pending(query: Query, sent, installed_plugins) -> None:
+def test_skips_an_unavailable_profile_and_keeps_its_deliveries_pending(
+    query: Query, sent: list[tuple[str, str]], installed_plugins: InstallPlugins
+) -> None:
     _attach(query, "old smoke", notificator_name="smoke")
     _attach(query, "carrier")
 
@@ -131,7 +136,9 @@ def test_skips_an_unavailable_profile_and_keeps_its_deliveries_pending(query: Qu
     assert second == DeliveryOutcome(pending_count=0, errors={})
 
 
-def test_expires_a_pending_delivery_whose_item_was_first_seen_over_7_days_ago(query: Query, installed_plugins) -> None:
+def test_expires_a_pending_delivery_whose_item_was_first_seen_over_7_days_ago(
+    query: Query, installed_plugins: InstallPlugins
+) -> None:
     _Pigeon.sent, _Smoke.sent, _Smoke.down = [], [], True
     installed_plugins(notificators={"pigeon": _Pigeon, "smoke": _Smoke})
     _attach(query, "signal", notificator_name="smoke")
@@ -147,7 +154,7 @@ def test_expires_a_pending_delivery_whose_item_was_first_seen_over_7_days_ago(qu
 
 
 def test_moving_an_attachment_to_another_profile_drops_the_old_ones_pending_deliveries_and_gives_no_backlog(
-    query: Query, installed_plugins
+    query: Query, installed_plugins: InstallPlugins
 ) -> None:
     _Pigeon.sent, _Smoke.sent, _Smoke.down = [], [], True
     installed_plugins(notificators={"pigeon": _Pigeon, "smoke": _Smoke})
@@ -164,7 +171,7 @@ def test_moving_an_attachment_to_another_profile_drops_the_old_ones_pending_deli
 
 
 def test_moving_an_attachment_away_and_back_before_the_next_run_still_drops_the_pending_deliveries(
-    query: Query, installed_plugins
+    query: Query, installed_plugins: InstallPlugins
 ) -> None:
     _Smoke.sent, _Smoke.down = [], True
     installed_plugins(notificators={"pigeon": _Pigeon, "smoke": _Smoke})
@@ -184,7 +191,7 @@ def test_moving_an_attachment_away_and_back_before_the_next_run_still_drops_the_
 
 
 def test_deleting_a_query_drops_its_pending_deliveries_but_keeps_the_delivered_ones(
-    query: Query, installed_plugins
+    query: Query, installed_plugins: InstallPlugins
 ) -> None:
     _Smoke.down = True
     installed_plugins(notificators={"pigeon": _Pigeon, "smoke": _Smoke})
@@ -198,7 +205,9 @@ def test_deleting_a_query_drops_its_pending_deliveries_but_keeps_the_delivered_o
     assert [(d.profile.name, d.status) for d in Delivery.objects.all()] == [("carrier", Delivery.Status.DELIVERED)]
 
 
-def test_reports_an_unavailable_profile_as_skipped_even_with_nothing_pending(query: Query, sent) -> None:
+def test_reports_an_unavailable_profile_as_skipped_even_with_nothing_pending(
+    query: Query, sent: list[tuple[str, str]]
+) -> None:
     _attach(query, "old smoke", notificator_name="smoke")
 
     outcome = deliver(query, [])
@@ -226,7 +235,7 @@ class _Echo(Notificator):
 
 
 @pytest.fixture(name="echo")
-def echo_fixture(query: Query, installed_plugins) -> type[_Echo]:
+def echo_fixture(query: Query, installed_plugins: InstallPlugins) -> type[_Echo]:
     _Echo.sent, _Echo.during_send = [], None
     installed_plugins(notificators={"echo": _Echo})
     _attach(query, "carrier", notificator_name="echo")
@@ -245,7 +254,7 @@ def test_an_overlapping_run_does_not_send_what_another_run_is_still_sending(quer
 
 
 def test_a_run_that_died_mid_send_leaves_its_deliveries_to_a_run_15_minutes_later(
-    query: Query, echo: type[_Echo], monkeypatch
+    query: Query, echo: type[_Echo], monkeypatch: pytest.MonkeyPatch
 ) -> None:
 
     def _die() -> None:

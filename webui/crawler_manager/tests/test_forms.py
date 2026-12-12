@@ -1,13 +1,16 @@
+from collections.abc import Callable
 from typing import Any, cast
 
 import pytest
 from django import forms
+from django.contrib.auth.models import User
 
+from conftest import InstallPlugins
 from crawler_manager.forms import NotificationProfileForm, QueryForm
 from crawler_manager.models import NotificationProfile, Query
 from listing_watch.config_field import ConfigField
 from listing_watch.notificators import Notificator
-from listing_watch.spiders import Spider
+from listing_watch.spiders import Spider, SpiderItem
 
 pytestmark = pytest.mark.django_db
 
@@ -16,7 +19,7 @@ class _BikesSpider(Spider):
     name = "bikes"
     config_fields = (ConfigField(key="frame", label="Frame size"),)
 
-    def run(self, max_pages=None, should_stop=None):
+    def run(self, max_pages: int | None = None, should_stop: Callable[[], bool] | None = None) -> list[SpiderItem]:
         return []
 
 
@@ -29,7 +32,7 @@ class _PigeonNotificator(Notificator):
 
 
 def test_query_form_of_an_unavailable_query_disables_every_field_and_keeps_its_spider_selected(
-    installed_plugins,
+    installed_plugins: InstallPlugins,
 ) -> None:
     installed_plugins(spiders={"bikes": _BikesSpider})
     query = Query.objects.create(name="old_cars", spider_name="cars", url="https://example.com")
@@ -43,7 +46,7 @@ def test_query_form_of_an_unavailable_query_disables_every_field_and_keeps_its_s
     assert form["spider_name"].value() == "cars"
 
 
-def test_query_form_of_an_available_query_stays_editable(installed_plugins) -> None:
+def test_query_form_of_an_available_query_stays_editable(installed_plugins: InstallPlugins) -> None:
     installed_plugins(spiders={"bikes": _BikesSpider})
     query = Query.objects.create(name="new_bikes", spider_name="bikes", url="https://example.com")
 
@@ -53,7 +56,7 @@ def test_query_form_of_an_available_query_stays_editable(installed_plugins) -> N
 
 
 def test_profile_form_of_an_unavailable_profile_disables_every_field_and_keeps_its_notificator_selected(
-    django_user_model, installed_plugins
+    django_user_model: type[User], installed_plugins: InstallPlugins
 ) -> None:
     installed_plugins(notificators={"pigeon": _PigeonNotificator})
     user = django_user_model.objects.create(username="owner")
@@ -70,7 +73,9 @@ def test_profile_form_of_an_unavailable_profile_disables_every_field_and_keeps_i
     assert form["notificator_name"].value() == "smoke"
 
 
-def test_profile_form_of_an_available_profile_stays_editable(django_user_model, installed_plugins) -> None:
+def test_profile_form_of_an_available_profile_stays_editable(
+    django_user_model: type[User], installed_plugins: InstallPlugins
+) -> None:
     installed_plugins(notificators={"pigeon": _PigeonNotificator})
     user = django_user_model.objects.create(username="owner")
     profile = NotificationProfile.objects.create(user=user, name="Carrier", notificator_name="pigeon", config={})

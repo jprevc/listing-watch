@@ -1,12 +1,15 @@
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 
 import pytest
 from django.db import OperationalError
+from django.db.models import QuerySet
 
+from conftest import InstallPlugins
 from crawler_manager import services
 from crawler_manager.models import CrawlRun, Query
+from listing_watch.spiders import SpiderItem
 
 # The poller thread reads through its own DB connection, which only sees committed rows -- a plain
 # `django_db` test wraps everything in one uncommitted outer transaction the poller can't see.
@@ -49,7 +52,7 @@ def test_the_poller_retries_after_a_transient_db_error(run: CrawlRun, monkeypatc
     real_filter = CrawlRun.objects.filter
     failures_left = [2]
 
-    def _locked_at_first(*args, **kwargs):
+    def _locked_at_first(*args: object, **kwargs: object) -> QuerySet[CrawlRun]:
         if failures_left[0]:
             failures_left[0] -= 1
             raise OperationalError("database is locked")
@@ -73,16 +76,19 @@ def test_the_poller_stops_when_the_run_ends(run: CrawlRun) -> None:
             assert not thread.is_alive()
 
 
-def test_run_query_stops_on_a_stop_requested_in_the_db_by_default(run: CrawlRun, installed_plugins) -> None:
+def test_run_query_stops_on_a_stop_requested_in_the_db_by_default(
+    run: CrawlRun, installed_plugins: InstallPlugins
+) -> None:
     assert run.query is not None
     query: Query = run.query
 
     class _StoppableSpider:
-        def __init__(self, query_name, url, config=None):
+        def __init__(self, query_name: str, url: str, config: Mapping[str, str] | None = None) -> None:
             pass
 
-        def run(self, max_pages=None, should_stop=None):
+        def run(self, max_pages: int | None = None, should_stop: Callable[[], bool] | None = None) -> list[SpiderItem]:
             query.runs.filter(status=CrawlRun.Status.RUNNING).exclude(pk=run.pk).update(cancel_requested=True)
+            assert should_stop is not None
             assert _becomes_true(should_stop)
             return []
 

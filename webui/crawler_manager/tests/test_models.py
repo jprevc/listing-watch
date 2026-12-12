@@ -1,4 +1,5 @@
 import pytest
+from django.contrib.auth.models import User
 from django.db import IntegrityError
 
 from crawler_manager.models import FoundItem, NotificationProfile, Query
@@ -12,7 +13,7 @@ def query_fixture() -> Query:
 
 
 @pytest.fixture(name="user")
-def user_fixture(django_user_model):
+def user_fixture(django_user_model: type[User]) -> User:
     return django_user_model.objects.create_user(username="owner", password="pw")
 
 
@@ -85,14 +86,14 @@ def test_found_item_dedup_constraint(query: Query) -> None:
         )
 
 
-def test_notification_profile_str(user) -> None:
+def test_notification_profile_str(user: User) -> None:
     profile = NotificationProfile.objects.create(
         user=user, name="My ntfy", notificator_name="ntfy", config={"topic": "t"}
     )
     assert str(profile) == "My ntfy (ntfy)"
 
 
-def test_setting_is_default_clears_previous_default_of_same_user_and_type(user) -> None:
+def test_setting_is_default_clears_previous_default_of_same_user_and_type(user: User) -> None:
     first = NotificationProfile.objects.create(
         user=user, name="First", notificator_name="ntfy", config={}, is_default=True
     )
@@ -105,7 +106,7 @@ def test_setting_is_default_clears_previous_default_of_same_user_and_type(user) 
     assert second.is_default is True
 
 
-def test_default_profiles_of_different_types_dont_conflict(user) -> None:
+def test_default_profiles_of_different_types_dont_conflict(user: User) -> None:
     ntfy = NotificationProfile.objects.create(
         user=user, name="Ntfy", notificator_name="ntfy", config={}, is_default=True
     )
@@ -118,7 +119,7 @@ def test_default_profiles_of_different_types_dont_conflict(user) -> None:
     assert email.is_default is True
 
 
-def test_default_profiles_of_different_users_dont_conflict(django_user_model) -> None:
+def test_default_profiles_of_different_users_dont_conflict(django_user_model: type[User]) -> None:
     owner = django_user_model.objects.create_user(username="owner2", password="pw")
     other = django_user_model.objects.create_user(username="other", password="pw")
     mine = NotificationProfile.objects.create(

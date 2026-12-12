@@ -1,0 +1,11 @@
+{
+  "login": {"path": "/accounts/login/", "auth": false},
+  "queries": {"path": "/"},
+  "query-new": {"path": "/queries/new/"},
+  "query-edit": {"path": "/queries/1/edit/"},
+  "profiles": {"path": "/profiles/"},
+  "profile-new": {"path": "/profiles/new/"},
+  "profile-edit": {"path": "/profiles/1/edit/"},
+  "items": {"path": "/items/"},
+  "runs": {"path": "/runs/"}
+}

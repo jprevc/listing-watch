@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Installs playwright-core (no browser download) into a cache dir on first use. Prints nothing else.
+set -euo pipefail
+cache="${SHOTS_CACHE:-$HOME/.cache/listing-watch-shots}"
+if [ ! -d "$cache/node_modules/playwright-core" ]; then
+  mkdir -p "$cache"
+  (cd "$cache" && npm init -y >/dev/null && npm install --silent playwright-core >&2)
+fi

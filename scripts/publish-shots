@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Usage: scripts/publish-shots <out-dir> <shot>...   (a shot is a file stem, e.g. queries-desktop-light)
+# Prints a Before/After Markdown table for the PR's Evidence. Images are linked relative to the PR's
+# raw URL base: set SHOTS_BASE_URL to where <out-dir>/before and /after are published (default: the
+# local paths, to be replaced once the images are uploaded).
+set -euo pipefail
+if [ "$#" -lt 2 ]; then
+  echo "Usage: scripts/publish-shots <out-dir> <shot>..." >&2
+  exit 2
+fi
+out="$1"
+shift
+base="${SHOTS_BASE_URL:-$out}"
+echo "| Shot | Before | After |"
+echo "| --- | --- | --- |"
+for shot in "$@"; do
+  for side in before after; do
+    [ -f "$out/$side/$shot.png" ] || { echo "Missing $out/$side/$shot.png" >&2; exit 1; }
+  done
+  echo "| $shot | ![before]($base/before/$shot.png) | ![after]($base/after/$shot.png) |"
+done

@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+# Usage: scripts/compare <n> <out-dir> [page...]
+# Runs this worktree ("after") and origin/<default branch> ("before") on throwaway databases seeded with
+# synthetic demo data, and shoots each page into <out-dir>/before and <out-dir>/after. Pages: scripts/pages.json.
+set -euo pipefail
+
+if [ "$#" -lt 2 ]; then
+  echo "Usage: scripts/compare <n> <out-dir> [page...]" >&2
+  exit 2
+fi
+n="$1"
+out="$(mkdir -p "$2" && cd "$2" && pwd)"
+shift 2
+root="$(cd "$(dirname "$0")/.." && pwd)"
+
+all_pages="$(node -e 'console.log(Object.keys(require(process.argv[1])).join(" "))' "$root/scripts/pages.json")"
+pages=("$@")
+[ "${#pages[@]}" -gt 0 ] || read -r -a pages <<<"$all_pages"
+for page in "${pages[@]}"; do
+  case " $all_pages " in
+    *" $page "*) ;;
+    *) echo "Unknown page '$page'. Known pages: $all_pages (scripts/pages.json)" >&2; exit 2 ;;
+  esac
+done
+
+"$root/scripts/playwright"
+
+default="$(git -C "$root" symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null | sed 's|^origin/||' || true)"
+default="${default:-master}"
+tmp="$(mktemp -d)"
+pids=()
+cleanup() {
+  for pid in "${pids[@]:-}"; do [ -n "$pid" ] && kill "$pid" 2>/dev/null || true; done
+  git -C "$root" worktree remove --force "$tmp/before" 2>/dev/null || true
+  rm -rf "$tmp"
+}
+trap cleanup EXIT
+
+git -C "$root" worktree add --detach "$tmp/before" "origin/$default" >/dev/null
+echo "Issue #$n: before = origin/$default, after = working tree" >&2
+
+# Each side gets its own throwaway database, seeded with the demo data (synthetic only).
+shoot() { # <label> <source root> <port>
+  local label="$1" src="$2" port="$3" db="$tmp/$1.sqlite3"
+  export NC_DB_PATH="$db" DJANGO_DEBUG=true
+  (
+    cd "$src/webui"
+    uv run --project "$src" --group web python manage.py migrate --noinput >/dev/null
+    uv run --project "$src" --group web python manage.py shell <"$root/demo/seed_demo.py" >/dev/null
+    uv run --project "$src" --group web python manage.py shell <"$root/scripts/seed_shots.py" >/dev/null
+    uv run --project "$src" --group web python manage.py runserver "$port" --noreload >"$tmp/$label.log" 2>&1 &
+    echo $! >"$tmp/$label.pid"
+  )
+  pids+=("$(cat "$tmp/$label.pid")")
+  for _ in $(seq 1 60); do
+    curl -sf -o /dev/null "http://127.0.0.1:$port/accounts/login/" && break
+    sleep 0.5
+  done
+  curl -sf -o /dev/null "http://127.0.0.1:$port/accounts/login/" || { cat "$tmp/$label.log" >&2; exit 1; }
+  rm -rf "$out/$label"
+  node "$root/scripts/shots.js" "http://127.0.0.1:$port" "$out/$label" "${pages[@]}"
+}
+
+shoot before "$tmp/before" 8101
+shoot after "$root" 8102
+echo "Shots in $out/before and $out/after" >&2

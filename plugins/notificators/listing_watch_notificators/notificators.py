@@ -148,6 +148,13 @@ class PushoverNotificator(Notificator):
         return parts
 
     def _post_message(self, subject: str, message: str, url: str | None) -> None:
+        """
+        Sends the message to each recipient through the Pushover API; returns nothing.
+
+        :param subject: The notification title.
+        :param message: The notification body.
+        :param url: A link attached to the notification, or ``None`` for no link.
+        """
         session = self._open_session()
         recipients = cast(str, self.configuration["recipients"]).split(",")
 
@@ -231,6 +238,14 @@ class NtfyNotificator(Notificator):
         self._post_message(subject, message, url=None)
 
     def _post_message(self, subject: str, message: str, url: str | None) -> None:
+        """
+        Publishes the message to the ntfy topic; returns nothing.
+
+        :param subject: The notification title.
+        :param message: The notification body.
+        :param url: A link opened when the notification is clicked, or ``None`` for no link.
+        :raises requests.HTTPError: When the server rejects the publish.
+        """
         session = self._open_session()
         server = cast(str, self.configuration.get("server", "https://ntfy.sh"))
         topic = cast(str, self.configuration["topic"])

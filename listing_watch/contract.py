@@ -36,6 +36,13 @@ def _entry_points(plugin: str | Distribution | Iterable[PluginEntryPoint]) -> li
 
 
 def _class_violations(entry_point_name: str, cls: PluginClass) -> list[str]:
+    """
+    Returns the ways the Plugin class breaks the Core's interface, or an empty list when it keeps it.
+
+    :param entry_point_name: The name the class is registered under, which its ``name`` must match.
+    :param cls: The Plugin class to check.
+    :returns: One message per violation.
+    """
     violations = []
     if inspect.isabstract(cls):
         unimplemented = ", ".join(repr(member) for member in sorted(cls.__abstractmethods__))

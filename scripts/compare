@@ -40,8 +40,14 @@ git -C "$root" worktree add --detach "$tmp/before" "origin/$default" >/dev/null
 echo "Issue #$n: before = origin/$default, after = working tree" >&2
 
 # Each side gets its own throwaway database, seeded with the demo data (synthetic only).
-shoot() { # <label> <source root> <port>
-  local label="$1" src="$2" port="$3" db="$tmp/$1.sqlite3"
+shoot() { # <label> <source root> <default port>
+  local label="$1" src="$2" port="$3" db="$tmp/$1.sqlite3" tries=0
+  # Never shoot another server: probe upward from the default port until one is free.
+  while (exec 3<>/dev/tcp/127.0.0.1/"$port") 2>/dev/null; do
+    port=$((port + 1))
+    tries=$((tries + 1))
+    [ "$tries" -lt 100 ] || { echo "No free port found from $3 upward" >&2; exit 1; }
+  done
   export NC_DB_PATH="$db" DJANGO_DEBUG=true
   (
     cd "$src/webui"
@@ -56,7 +62,8 @@ shoot() { # <label> <source root> <port>
     curl -sf -o /dev/null "http://127.0.0.1:$port/accounts/login/" && break
     sleep 0.5
   done
-  curl -sf -o /dev/null "http://127.0.0.1:$port/accounts/login/" || { cat "$tmp/$label.log" >&2; exit 1; }
+  kill -0 "${pids[-1]}" 2>/dev/null || { echo "The $label server exited:" >&2; tail -n 50 "$tmp/$label.log" >&2; exit 1; }
+  curl -sf -o /dev/null "http://127.0.0.1:$port/accounts/login/" || { tail -n 50 "$tmp/$label.log" >&2; exit 1; }
   rm -rf "$out/$label"
   node "$root/scripts/shots.js" "http://127.0.0.1:$port" "$out/$label" "${pages[@]}"
 }

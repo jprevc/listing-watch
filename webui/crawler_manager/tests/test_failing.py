@@ -101,13 +101,13 @@ def test_a_successful_run_while_failing_sends_one_working_again_message_and_clea
         _fail(query)
     sent.clear()
 
-    _succeed(query)
-    _succeed(query)
+    for _ in range(4):
+        _succeed(query)
 
     assert sent == [
         (
             "cars is working again",
-            "cars ran successfully at 2026-10-01 13:00 CEST, after failing since 2026-10-01 10:00 CEST.",
+            "cars ran successfully at 2026-10-01 15:00 CEST, after failing since 2026-10-01 10:00 CEST.",
         )
     ]
     query.refresh_from_db()
@@ -129,7 +129,8 @@ def test_a_success_breaks_the_streak(query: Query, sent: list[tuple[str, str]]) 
     _attach(query, "carrier")
     _fail(query)
     _fail(query)
-    _succeed(query)
+    for _ in range(4):
+        _succeed(query)
 
     _fail(query)
     _fail(query)
@@ -207,6 +208,8 @@ def test_manual_and_scheduled_runs_count_alike(query: Query, sent: list[tuple[st
     _fail(query, trigger=CrawlRun.Trigger.MANUAL)
 
     _succeed(query, trigger=CrawlRun.Trigger.MANUAL)
+    _succeed(query, trigger=CrawlRun.Trigger.SCHEDULED)
+    _succeed(query, trigger=CrawlRun.Trigger.MANUAL)
 
     assert [subject for subject, _ in sent] == ["cars is failing", "cars is working again"]
 
@@ -264,7 +267,8 @@ def test_a_query_whose_profiles_all_fail_still_becomes_failing_and_recovers_with
 
     # A retry would raise again; it'd only show as the Query becoming un-Failing, which is checked below.
     _fail(query)
-    _succeed(query)
+    for _ in range(5):
+        _succeed(query)
 
     query.refresh_from_db()
     assert query.failing_since is None
@@ -277,7 +281,8 @@ def test_a_query_with_no_profiles_still_becomes_failing_and_recovers(query: Quer
     query.refresh_from_db()
     assert query.failing_since == first.started_at
 
-    _succeed(query)
+    for _ in range(3):
+        _succeed(query)
 
     query.refresh_from_db()
     assert query.failing_since is None
@@ -318,6 +323,8 @@ def test_overlapping_successful_runs_while_failing_send_one_working_again_messag
         _fail(query)
     sent.clear()
     mine, theirs = Query.objects.get(pk=query.pk), Query.objects.get(pk=query.pk)
+    for _ in range(2):
+        update_failing(query, _run(query, CrawlRun.Status.SUCCESS))
     my_run, their_run = _run(query, CrawlRun.Status.SUCCESS), _run(query, CrawlRun.Status.SUCCESS)
 
     update_failing(mine, my_run)
@@ -327,8 +334,9 @@ def test_overlapping_successful_runs_while_failing_send_one_working_again_messag
 
 
 def test_runs_count_in_the_order_they_finished_not_the_order_they_started(
-    query: Query, sent: list[tuple[str, str]]
+    query: Query, sent: list[tuple[str, str]], monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    monkeypatch.setattr("crawler_manager.failing.FAILING_WINDOW_MIN_RUNS", 99)  # only the consecutive rule
     _attach(query, "carrier")
     # A long scheduled run starts first, three short manual runs fail while it crawls, then it succeeds.
     long_run = _run(query, CrawlRun.Status.RUNNING)
@@ -340,6 +348,81 @@ def test_runs_count_in_the_order_they_finished_not_the_order_they_started(
     sent.clear()
 
     _fail(query)
+
+    assert sent == []
+    query.refresh_from_db()
+    assert query.failing_since is None
+
+
+def test_a_query_that_fails_most_runs_in_a_day_but_never_three_in_a_row_becomes_failing_once(
+    query: Query, sent: list[tuple[str, str]]
+) -> None:
+    _attach(query, "carrier")
+    _succeed(query)
+    first = _fail(query)
+    for _ in range(2):
+        _succeed(query)
+        _fail(query)
+    assert sent == []
+
+    _fail(query)
+
+    assert sent == [
+        (
+            "cars is failing",
+            "4 of the last 7 runs of cars in 24 hours failed. It has been failing since 2026-10-01 11:00 CEST."
+            "\n\nLatest error:\nsite layout changed",
+        )
+    ]
+    query.refresh_from_db()
+    assert query.failing_since == first.started_at
+
+
+def test_a_success_inside_a_mostly_failing_window_does_not_clear_it(query: Query, sent: list[tuple[str, str]]) -> None:
+    _attach(query, "carrier")
+    for _ in range(3):
+        _fail(query)
+    sent.clear()
+
+    _succeed(query)
+
+    assert sent == []
+    query.refresh_from_db()
+    assert query.failing_since is not None
+
+
+def test_it_stops_failing_once_healthy_by_both_rules(query: Query, sent: list[tuple[str, str]]) -> None:
+    _attach(query, "carrier")
+    for _ in range(3):
+        _fail(query)
+    sent.clear()
+
+    for _ in range(3):
+        _succeed(query)
+
+    assert [subject for subject, _ in sent] == ["cars is working again"]
+    query.refresh_from_db()
+    assert query.failing_since is None
+
+
+def test_too_few_runs_in_the_window_fall_back_to_the_consecutive_rule(
+    query: Query, sent: list[tuple[str, str]]
+) -> None:
+    _attach(query, "carrier")
+    # Daily runs: never three in a 24 hour window, so only the consecutive rule can apply.
+    for status in (CrawlRun.Status.FAILED, CrawlRun.Status.SUCCESS, CrawlRun.Status.FAILED):
+        started_at = START + timedelta(days=query.runs.count())
+        run = CrawlRun.objects.create(
+            query=query,
+            query_name=query.name,
+            spider_name=query.spider_name,
+            trigger=CrawlRun.Trigger.SCHEDULED,
+            status=status,
+            started_at=started_at,
+            finished_at=started_at + timedelta(minutes=1),
+            error_message="boom",
+        )
+        update_failing(query, run)
 
     assert sent == []
     query.refresh_from_db()

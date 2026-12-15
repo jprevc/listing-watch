@@ -246,7 +246,8 @@ def test_run_query_alerts_once_a_query_is_failing_and_once_it_works_again(
     sent.clear()
     _FakeSpider.items = []
     installed_plugins(spiders={"cars": _FakeSpider}, notificators={"pigeon": _Pigeon})
-    services.run_query(query)
+    for _ in range(3):
+        services.run_query(query)
 
     assert [subject for subject, _ in sent] == ["test_query is working again"]
     query.refresh_from_db()

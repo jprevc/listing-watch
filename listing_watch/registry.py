@@ -83,7 +83,7 @@ class Registry:
     notificators: Mapping[str, type[Notificator]]
 
     @classmethod
-    def from_entry_points(cls, entry_points: Iterable[PluginEntryPoint] | None = None) -> Registry:
+    def from_entry_points(cls, *, entry_points: Iterable[PluginEntryPoint] | None = None) -> Registry:
         """
         Builds a registry from entry points (by default, every installed package's).
 

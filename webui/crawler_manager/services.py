@@ -171,7 +171,7 @@ def run_query(
 
     # After the save, so this run is part of the history it counts. Nothing here changes the run.
     try:
-        update_failing(query, run, crawl_error)
+        update_failing(query, run, crawl_error=crawl_error)
     except Exception:  # pylint: disable=broad-except
         logger.exception("Updating whether %s is Failing failed", query)
 

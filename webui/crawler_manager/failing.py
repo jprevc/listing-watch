@@ -20,7 +20,7 @@ logger = logging.getLogger(__name__)
 FAILING_AFTER = 3
 
 
-def update_failing(query: Query, run: CrawlRun, crawl_error: Exception | None = None) -> None:
+def update_failing(query: Query, run: CrawlRun, *, crawl_error: Exception | None = None) -> None:
     """
     Updates whether the Query is Failing after its `run` finished (and was saved), sending the alert
     when it becomes Failing and the recovery message when it stops being Failing. `crawl_error` is the

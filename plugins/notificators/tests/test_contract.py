@@ -18,7 +18,7 @@ def test_plugin_meets_the_core_plugin_interface() -> None:
 
 def test_plugin_registers_its_notificators_under_their_existing_names() -> None:
     # Notification Profiles store the Notificator's name, so these names must never change.
-    plugins = registry.Registry.from_entry_points(distribution(PLUGIN).entry_points)
+    plugins = registry.Registry.from_entry_points(entry_points=distribution(PLUGIN).entry_points)
 
     assert plugins.notificator_names() == ["email", "ntfy", "pushover"]
     assert plugins.spider_names() == []

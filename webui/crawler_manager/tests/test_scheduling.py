@@ -77,8 +77,8 @@ def test_run_query_job_records_a_failed_run_for_an_unavailable_query_and_others_
     unavailable = Query.objects.create(name="old_cars", spider_name="cars", url="https://example.com")
     available = Query.objects.create(name="new_bikes", spider_name="bikes", url="https://example.com")
 
-    scheduling.run_query_job(unavailable.id, CrawlRun.Trigger.SCHEDULED)
-    scheduling.run_query_job(available.id, CrawlRun.Trigger.SCHEDULED)
+    scheduling.run_query_job(unavailable.id, trigger=CrawlRun.Trigger.SCHEDULED)
+    scheduling.run_query_job(available.id, trigger=CrawlRun.Trigger.SCHEDULED)
 
     failed_run = unavailable.runs.get()
     assert failed_run.status == CrawlRun.Status.FAILED

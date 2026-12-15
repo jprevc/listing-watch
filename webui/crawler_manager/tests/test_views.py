@@ -927,7 +927,7 @@ def test_query_run_now_on_an_unavailable_query_records_a_failed_run(
     query = Query.objects.create(name="old_cars", spider_name="cars", url="https://example.com")
     # Runs the job inline instead of on the background scheduler, so its outcome can be checked.
     monkeypatch.setattr(
-        scheduling, "trigger_manual_run", lambda q: scheduling.run_query_job(q.id, CrawlRun.Trigger.MANUAL)
+        scheduling, "trigger_manual_run", lambda q: scheduling.run_query_job(q.id, trigger=CrawlRun.Trigger.MANUAL)
     )
 
     response = admin_client.post(reverse("query_run_now", args=[query.pk]))

@@ -147,7 +147,7 @@ class PushoverNotificator(Notificator):
         parts.append(current[:_PUSHOVER_LIMIT])
         return parts
 
-    def _post_message(self, subject: str, message: str, url: str | None) -> None:
+    def _post_message(self, subject: str, message: str, *, url: str | None) -> None:
         """
         Sends the message to each recipient through the Pushover API; returns nothing.
 
@@ -237,7 +237,7 @@ class NtfyNotificator(Notificator):
         """
         self._post_message(subject, message, url=None)
 
-    def _post_message(self, subject: str, message: str, url: str | None) -> None:
+    def _post_message(self, subject: str, message: str, *, url: str | None) -> None:
         """
         Publishes the message to the ntfy topic; returns nothing.
 

@@ -26,7 +26,7 @@ JOB_PREFIX = "query-"
 SYNC_JOB_ID = "sync-all-jobs"
 
 
-def run_query_job(query_id: int, trigger: str = CrawlRun.Trigger.SCHEDULED) -> None:
+def run_query_job(query_id: int, *, trigger: str = CrawlRun.Trigger.SCHEDULED) -> None:
     # Local import: avoids importing services (and its listing_watch dependency chain) at module
     # load time for processes that only need the scheduler machinery, not the run logic itself.
     from crawler_manager import services  # pylint: disable=import-outside-toplevel
@@ -54,7 +54,8 @@ def sync_all_jobs(scheduler: BackgroundScheduler) -> None:
         scheduler.add_job(
             run_query_job,
             trigger=trigger,
-            args=[query.id, CrawlRun.Trigger.SCHEDULED],
+            args=[query.id],
+            kwargs={"trigger": CrawlRun.Trigger.SCHEDULED},
             id=job_id,
             replace_existing=True,
             max_instances=1,
@@ -66,7 +67,7 @@ def sync_all_jobs(scheduler: BackgroundScheduler) -> None:
             scheduler.remove_job(job.id)
 
 
-def run_scheduler_forever(sync_interval_seconds: int = 60) -> None:
+def run_scheduler_forever(*, sync_interval_seconds: int = 60) -> None:
     """Entry point for the `runscheduler` management command: blocks until interrupted."""
     from django_apscheduler.jobstores import register_events  # pylint: disable=import-outside-toplevel
 
@@ -116,7 +117,8 @@ def trigger_manual_run(query: Query) -> str:
         run_query_job,
         trigger="date",
         run_date=timezone.now(),
-        args=[query.id, CrawlRun.Trigger.MANUAL],
+        args=[query.id],
+        kwargs={"trigger": CrawlRun.Trigger.MANUAL},
         id=job_id,
     )
     return job_id

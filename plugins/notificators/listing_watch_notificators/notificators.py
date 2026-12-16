@@ -38,6 +38,7 @@ class EmailNotificator(Notificator):
     )
 
     def __init__(self, configuration: dict[str, str | bool]) -> None:
+        """Reads the SMTP credentials and the recipient list from the Notificator's configuration."""
         super().__init__(configuration)
         self._email_user = cast(str, self.configuration["email_user"])
         self._email_password = cast(str, self.configuration["email_password"])

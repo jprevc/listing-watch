@@ -1,3 +1,5 @@
+"""The Crawler Manager's pages: Queries, Found Items, Notification Profiles and Crawl Run history."""
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
@@ -67,6 +69,7 @@ def _render_unavailable(request, template_name: str, form, context: dict) -> Htt
 
 @login_required
 def query_list(request):
+    """Renders the user's Queries with their counts and latest run status."""
     queries = list(_visible_queries(request).prefetch_related("notification_configs"))
 
     today_start = timezone.now().replace(hour=0, minute=0, second=0, microsecond=0)
@@ -90,6 +93,7 @@ def query_list(request):
 @login_required
 @require_http_methods(["GET", "POST"])
 def query_create(request):
+    """Renders the new Query form, and creates the Query and its attached Profiles when it's submitted."""
     if request.method == "POST":
         form = QueryForm(request.POST)
         formset = QueryNotificationConfigFormSet(request.POST, form_kwargs={"user": request.user})
@@ -125,6 +129,7 @@ def query_create(request):
 @login_required
 @require_http_methods(["GET", "POST"])
 def query_edit(request, pk):
+    """Renders the Query's edit form, and saves the Query and its attached Profiles when it's submitted; an Unavailable Query is shown read-only."""
     query = get_object_or_404(_visible_queries(request), pk=pk)
     if query.unavailable_reason:
         formset = QueryNotificationConfigFormSet(instance=query, form_kwargs={"user": request.user})
@@ -158,6 +163,7 @@ def query_edit(request, pk):
 @login_required
 @require_POST
 def query_delete(request, pk):
+    """Deletes the Query and redirects to the Query list."""
     query = get_object_or_404(_visible_queries(request), pk=pk)
     query.delete()
     messages.success(request, f"Query '{query.name}' deleted.")
@@ -167,6 +173,7 @@ def query_delete(request, pk):
 @login_required
 @require_POST
 def query_run_now(request, pk):
+    """Starts a manual Crawl Run of the Query and renders its status badge."""
     query = get_object_or_404(_visible_queries(request), pk=pk)
     scheduling.trigger_manual_run(query)
     return render(request, "crawler_manager/_run_status_response.html", {"query": query, "just_triggered": True})
@@ -175,6 +182,7 @@ def query_run_now(request, pk):
 @login_required
 @require_POST
 def query_stop_run(request, pk):
+    """Asks the Query's running Crawl Run to stop and renders its status badge."""
     query = get_object_or_404(_visible_queries(request), pk=pk)
     # A no-op if nothing is currently running (e.g. it already finished) -- the rendered badge
     # below just reflects whatever the real state turns out to be.
@@ -184,6 +192,7 @@ def query_stop_run(request, pk):
 
 @login_required
 def query_run_status(request, pk):
+    """Renders the Query's current run status badge."""
     # Polled by the badge itself (see _run_status_badge.html) -- never "just triggered", so it
     # reflects only the real current CrawlRun state, and polling naturally stops once that
     # reaches success/failed.
@@ -193,6 +202,7 @@ def query_run_status(request, pk):
 
 @login_required
 def found_item_list(request):
+    """Renders a page of the user's Found Items, filtered by Spider, Query or Crawl Run."""
     items = _visible_items(request)
 
     selected_spider = request.GET.get("spider", "")
@@ -238,6 +248,7 @@ def found_item_list(request):
 
 @login_required
 def profile_list(request):
+    """Renders the user's Notification Profiles."""
     profiles = _visible_profiles(request)
     return render(request, "crawler_manager/profile_list.html", {"profiles": profiles})
 
@@ -245,6 +256,7 @@ def profile_list(request):
 @login_required
 @require_http_methods(["GET", "POST"])
 def profile_create(request):
+    """Renders the new Profile form, and creates the Profile when it's submitted."""
     if request.method == "POST":
         form = NotificationProfileForm(request.POST)
         if form.is_valid():
@@ -261,6 +273,7 @@ def profile_create(request):
 @login_required
 @require_http_methods(["GET", "POST"])
 def profile_edit(request, pk):
+    """Renders the Profile's edit form, and saves it when it's submitted; an Unavailable Profile is shown read-only."""
     profile = get_object_or_404(_visible_profiles(request), pk=pk)
     if profile.unavailable_reason:
         return _render_unavailable(
@@ -283,6 +296,7 @@ def profile_edit(request, pk):
 @login_required
 @require_POST
 def profile_delete(request, pk):
+    """Deletes the Profile, or reports the Queries still using it and keeps it."""
     profile = get_object_or_404(_visible_profiles(request), pk=pk)
     try:
         profile.delete()
@@ -346,6 +360,7 @@ def profile_options(request):
 
 @login_required
 def run_history_list(request):
+    """Renders a page of the user's Crawl Runs, filtered by status or Query."""
     runs = _visible_runs(request)
 
     selected_status = request.GET.get("status", "")

@@ -13,12 +13,14 @@ from crawler_manager.models import CrawlRun
 
 @dataclass(frozen=True)
 class RunOutcome:
+    """How a Crawl Run ended: its `status`, `error_message`, the `pending_deliveries_count` left and the `delivery_errors` text."""
     status: CrawlRun.Status
     error_message: str = ""
     pending_deliveries_count: int = 0
     delivery_errors: str = ""
 
     def record_on(self, run: CrawlRun) -> None:
+        """Copies the outcome onto `run`, without saving it."""
         run.status = self.status
         run.error_message = self.error_message
         run.pending_deliveries_count = self.pending_deliveries_count

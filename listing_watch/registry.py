@@ -26,11 +26,13 @@ class PluginNotInstalledError(KeyError):
     """No installed Plugin provides a Spider or Notificator with the requested name."""
 
     def __init__(self, kind: str, name: str) -> None:
+        """Remembers the `kind` ("Spider" or "Notificator") and the `name` that no installed Plugin provides."""
         super().__init__(name)
         self.kind = kind
         self.name = name
 
     def __str__(self) -> str:
+        """Returns the message naming the missing Plugin kind and name."""
         return f"No installed Plugin provides a {self.kind} named '{self.name}'."
 
 
@@ -39,20 +41,26 @@ class DuplicatePluginNameError(RuntimeError):
 
 
 class PluginEntryPoint(Protocol):
-    # The subset of `importlib.metadata.EntryPoint` the registry relies on.
-    @property
-    def name(self) -> str: ...
+    """The subset of `importlib.metadata.EntryPoint` the registry relies on."""
 
     @property
-    def group(self) -> str: ...
+    def name(self) -> str:
+        """The Plugin's registered name."""
 
     @property
-    def value(self) -> str: ...
+    def group(self) -> str:
+        """The entry-point group the Plugin is registered in."""
 
     @property
-    def dist(self) -> Any: ...
+    def value(self) -> str:
+        """The `module:attribute` reference the entry point loads."""
 
-    def load(self) -> Any: ...
+    @property
+    def dist(self) -> Any:
+        """The installed distribution that provides the entry point."""
+
+    def load(self) -> Any:
+        """Imports and returns the object the entry point refers to."""
 
 
 def _plugin_label(entry_point: PluginEntryPoint) -> str:
@@ -110,9 +118,11 @@ class Registry:
             raise PluginNotInstalledError("Notificator", name) from None
 
     def spider_names(self) -> list[str]:
+        """Returns the names of the installed Spiders, sorted."""
         return sorted(self.spiders)
 
     def notificator_names(self) -> list[str]:
+        """Returns the names of the installed Notificators, sorted."""
         return sorted(self.notificators)
 
     def spider_item_fields(self) -> dict[str, list[str]]:

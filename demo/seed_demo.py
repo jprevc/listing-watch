@@ -19,6 +19,7 @@ NTFY_TOPIC = os.environ.get("DEMO_NTFY_TOPIC", "listing-watch-demo")
 
 
 def seed() -> None:
+    """Creates the demo user, its ntfy Notification Profile and two demo Queries linked to it, skipping any that already exist."""
     user, created = get_user_model().objects.get_or_create(username="demo")
     if created:
         user.set_password("demo")

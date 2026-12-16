@@ -24,6 +24,7 @@ class Query(models.Model):
     """A single crawl target: a name + URL to run through a given spider, on an optional schedule."""
 
     class ScheduleMode(models.TextChoices):
+        """How a Query is scheduled: not at all, every N minutes/hours/days, or by a cron expression."""
         MANUAL = "manual", "Manual only"
         SIMPLE = "simple", "Every N minutes/hours/days"
         ADVANCED = "advanced", "Custom cron expression"
@@ -73,13 +74,16 @@ class Query(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
+        """Query names are unique per user and Spider; Queries are listed by Spider, then name."""
         unique_together = [("user", "spider_name", "name")]
         ordering = ["spider_name", "name"]
 
     def __str__(self) -> str:
+        """Returns "spider/name"."""
         return f"{self.spider_name}/{self.name}"
 
     def save(self, *args, **kwargs) -> None:
+        """Saves the Query, deriving its cron schedule from its schedule mode."""
         # cron_schedule is the only thing scheduling.py reads, so it's kept derived here rather
         # than in the form: any code path that saves a Query (form, admin, shell, management
         # commands) gets a consistent, up-to-date crontab expression.
@@ -133,6 +137,7 @@ class NotificationProfile(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
+        """Profile names are unique per user, and a user has one default Profile per Notificator."""
         unique_together = [("user", "name")]
         constraints = [
             models.UniqueConstraint(
@@ -144,6 +149,7 @@ class NotificationProfile(models.Model):
         ordering = ["notificator_name", "name"]
 
     def __str__(self) -> str:
+        """Returns "name (notificator)"."""
         return f"{self.name} ({self.notificator_name})"
 
     @property
@@ -156,6 +162,7 @@ class NotificationProfile(models.Model):
         return notificator_unavailable_reason(self.notificator_name)
 
     def save(self, *args, **kwargs) -> None:
+        """Saves the Profile; making it the default clears the default flag of the Profile that held it."""
         # Setting a profile as the default for its (user, notificator_name) silently replaces
         # whichever profile held that title before, rather than erroring -- this must run BEFORE
         # super().save() so the old default is cleared first: the unique constraint above is
@@ -179,9 +186,11 @@ class QueryNotificationConfig(models.Model):
     message_body_format = models.TextField(default=DEFAULT_MESSAGE_BODY_FORMAT, help_text="str.format() template.")
 
     class Meta:
+        """A Profile is attached to a Query at most once."""
         unique_together = [("query", "profile")]
 
     def __str__(self) -> str:
+        """Returns "query -> profile"."""
         return f"{self.query} -> {self.profile}"
 
 
@@ -189,10 +198,12 @@ class CrawlRun(models.Model):
     """A single execution of a query, either scheduled or manually triggered."""
 
     class Trigger(models.TextChoices):
+        """What started a Crawl Run: the schedule or a person."""
         SCHEDULED = "scheduled", "Scheduled"
         MANUAL = "manual", "Manual"
 
     class Status(models.TextChoices):
+        """Where a Crawl Run is: pending, running, or finished as success, failed or cancelled."""
         PENDING = "pending", "Pending"
         RUNNING = "running", "Running"
         SUCCESS = "success", "Success"
@@ -230,9 +241,11 @@ class CrawlRun(models.Model):
     )
 
     class Meta:
+        """Crawl Runs are listed newest first."""
         ordering = ["-started_at"]
 
     def __str__(self) -> str:
+        """Returns the Query, Spider, start time and status of the run."""
         return f"{self.query_name} ({self.spider_name}) @ {self.started_at}: {self.status}"
 
 
@@ -262,10 +275,12 @@ class FoundItem(models.Model):
     first_seen_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
+        """An Item is unique per Spider, Query and content; Items are listed newest first."""
         unique_together = [("spider_name", "query_name", "content_hash")]
         ordering = ["-first_seen_at"]
 
     def __str__(self) -> str:
+        """Returns the Item's title, else its URL, else its number."""
         return self.title or self.url or f"item #{self.pk}"
 
 
@@ -277,6 +292,7 @@ class Delivery(models.Model):
     """
 
     class Status(models.TextChoices):
+        """Where a Delivery is: pending, delivered or expired."""
         PENDING = "pending", "Pending"
         DELIVERED = "delivered", "Delivered"
         EXPIRED = "expired", "Expired"
@@ -294,7 +310,9 @@ class Delivery(models.Model):
     claimed_at = models.DateTimeField(null=True, blank=True, editable=False)
 
     class Meta:
+        """An Item is delivered to a Profile at most once."""
         unique_together = [("item", "profile")]
 
     def __str__(self) -> str:
+        """Returns "item -> profile: status"."""
         return f"{self.item} -> {self.profile}: {self.status}"

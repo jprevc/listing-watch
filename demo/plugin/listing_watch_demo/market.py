@@ -52,6 +52,7 @@ CATALOG = [
 
 @dataclass(frozen=True)
 class Listing:
+    """One posted listing: its `id`, `title`, `price` (in euros) and `location`."""
     id: int
     title: str
     price: int
@@ -67,16 +68,19 @@ class Market:
     def __init__(
         self, *, interval: float, initial: int = 6, start: float | None = None, clock: Callable[[], float] = time.time
     ) -> None:
+        """Starts the Market at `start` (default: now), reading time from `clock`."""
         self.interval = interval
         self.initial = initial
         self.clock = clock
         self.start = clock() if start is None else start
 
     def posted_count(self) -> int:
+        """Returns how many listings are posted so far."""
         elapsed = max(0.0, self.clock() - self.start)
         return self.initial + int(elapsed // self.interval)
 
     def listing(self, listing_id: int) -> Listing | None:
+        """Returns the listing with `listing_id`, or None if it isn't posted yet."""
         if not 1 <= listing_id <= self.posted_count():
             return None
         title, price, location = CATALOG[(listing_id - 1) % len(CATALOG)]
@@ -111,6 +115,7 @@ def _render(title: str, body: str) -> str:
 
 
 def render_page(market: Market, number: int, base_url: str) -> str:
+    """Returns the HTML of page `number` of the listings, with links to `base_url`."""
     listings, has_next = market.page(number)
     rows = "".join(
         f"<article class='listing' data-id='{listing.id}'><div>"
@@ -129,6 +134,7 @@ def render_page(market: Market, number: int, base_url: str) -> str:
 
 
 def render_listing(listing: Listing) -> str:
+    """Returns the HTML of one listing's own page."""
     return _render(
         listing.title,
         f"<p><a href='/'>← All listings</a></p><h1>{html.escape(listing.title)}</h1>"
@@ -137,6 +143,7 @@ def render_listing(listing: Listing) -> str:
 
 
 def make_handler(market: Market, base_url: str) -> type[BaseHTTPRequestHandler]:
+    """Returns an HTTP request handler class that serves `market`, with listing links pointing at `base_url`."""
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self) -> None:  # pylint: disable=invalid-name
             parts = urlsplit(self.path)
@@ -161,6 +168,7 @@ def make_handler(market: Market, base_url: str) -> type[BaseHTTPRequestHandler]:
 
 
 def main() -> None:
+    """Parses the command line and serves the Demo Market until interrupted."""
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n", maxsplit=1)[0].strip())
     parser.add_argument("--port", type=int, default=8001)
     parser.add_argument(

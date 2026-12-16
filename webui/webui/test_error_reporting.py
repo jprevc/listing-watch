@@ -1,3 +1,5 @@
+"""Tests that error reporting stays off without a DSN and sends only errors when it has one."""
+
 import logging
 from collections.abc import Iterator
 
@@ -22,6 +24,7 @@ class _Capture(Transport):
 
 @pytest.fixture(name="events")
 def events_fixture(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[dict]]:
+    """Yields the events sent to a test transport once error reporting is initialised."""
     _Capture.events = []
     monkeypatch.setenv("SENTRY_DSN", "https://key@example.invalid/1")
     assert init_error_reporting(transport=_Capture())
@@ -31,6 +34,7 @@ def events_fixture(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[dict]]:
 
 
 def test_does_not_initialise_without_a_dsn(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Error reporting stays off when `SENTRY_DSN` is unset."""
     calls: list[tuple] = []
     monkeypatch.setattr(sentry_sdk, "init", lambda *a, **k: calls.append((a, k)))
     monkeypatch.delenv("SENTRY_DSN", raising=False)
@@ -39,6 +43,7 @@ def test_does_not_initialise_without_a_dsn(monkeypatch: pytest.MonkeyPatch) -> N
 
 
 def test_empty_dsn_does_not_initialise(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Error reporting stays off when `SENTRY_DSN` is empty."""
     monkeypatch.setattr(sentry_sdk, "init", lambda *a, **k: pytest.fail("initialised"))
     monkeypatch.setenv("SENTRY_DSN", "")
     assert init_error_reporting() is False
@@ -47,6 +52,7 @@ def test_empty_dsn_does_not_initialise(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_only_errors_become_events_and_options_come_from_the_environment(
     events: list[dict], monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """Only error logs become events, with options read from the environment."""
     logger = logging.getLogger("x")
     logger.warning("just a warning")
     logger.error("an error")

@@ -1,3 +1,5 @@
+"""The forms for creating and editing Queries, Notification Profiles and their attachments."""
+
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
@@ -43,6 +45,7 @@ class ConfigFieldsForm(forms.ModelForm):
     config_attr: str
 
     def __init__(self, *args, **kwargs):
+        """Adds a form field for each Config Field of every installed component, and makes the form read-only when the component is Unavailable."""
         super().__init__(*args, **kwargs)
         self._add_config_fields(self._installed_components())
         if self.instance.pk is not None and self.instance.unavailable_reason:
@@ -113,6 +116,7 @@ class QueryForm(ConfigFieldsForm):
     config_attr = "spider_config"
 
     class Meta:
+        """Ties the form to the Query model and its editable fields."""
         model = Query
         fields = [
             "name",
@@ -133,6 +137,7 @@ class QueryForm(ConfigFieldsForm):
         }
 
     def __init__(self, *args, **kwargs):
+        """Pre-fills a new Query's schedule with a simple 15-minute interval."""
         super().__init__(*args, **kwargs)
         if self.instance.pk is None:
             # New query: pre-fill the simple picker with a sensible default (matches the
@@ -146,6 +151,7 @@ class QueryForm(ConfigFieldsForm):
         return {name: installed.get_spider(name).config_fields for name in installed.spider_names()}
 
     def clean(self):
+        """Returns the cleaned data, adding errors for a schedule that is incomplete or out of bounds for its mode and for invalid Config Fields."""
         cleaned = super().clean() or {}
         mode = cleaned.get("schedule_mode")
 
@@ -167,6 +173,7 @@ class QueryForm(ConfigFieldsForm):
         return cleaned
 
     def save(self, commit=True):
+        """Stores the Config Field values on the Query and saves it, unless `commit` is false."""
         self._store_config()
         return super().save(commit=commit)
 
@@ -181,6 +188,7 @@ class NotificationProfileForm(ConfigFieldsForm):
     config_attr = "config"
 
     class Meta:
+        """Ties the form to the Notification Profile model and its editable fields."""
         model = NotificationProfile
         fields = ["name", "notificator_name", "is_default"]
 
@@ -189,11 +197,13 @@ class NotificationProfileForm(ConfigFieldsForm):
         return {name: installed.get_notificator(name).config_fields for name in installed.notificator_names()}
 
     def clean(self):
+        """Returns the cleaned data, adding errors for invalid Config Fields."""
         cleaned = super().clean() or {}
         self._clean_config_fields(cleaned)
         return cleaned
 
     def save(self, commit=True):
+        """Stores the Config Field values on the Profile and saves it, unless `commit` is false."""
         self._store_config()
         return super().save(commit=commit)
 
@@ -202,11 +212,13 @@ class QueryNotificationConfigForm(forms.ModelForm):
     """Attaches one of the user's existing NotificationProfiles to a query, with its message format."""
 
     class Meta:
+        """Ties the form to the attachment model, with a multi-line message format box."""
         model = QueryNotificationConfig
         fields = ["profile", "message_body_format"]
         widgets = {"message_body_format": forms.Textarea(attrs={"rows": 3})}
 
     def __init__(self, *args, user=None, **kwargs):
+        """Offers only `user`'s Notification Profiles, and pre-fills the default message format for a new attachment."""
         super().__init__(*args, **kwargs)
         profile_field = self.fields["profile"]
         assert isinstance(profile_field, forms.ModelChoiceField)
@@ -217,6 +229,7 @@ class QueryNotificationConfigForm(forms.ModelForm):
             self.fields["message_body_format"].initial = DEFAULT_MESSAGE_BODY_FORMAT
 
     def has_changed(self) -> bool:
+        """Returns whether this attachment row was filled in, which is when a Profile is chosen."""
         # Deliberately NOT the generic field-by-field has_changed(): that flags a row as
         # "changed" (forcing full validation, incl. a spurious required-field error) the moment
         # ANY field differs from its initial value -- including a hidden extra row whose

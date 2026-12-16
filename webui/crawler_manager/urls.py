@@ -1,3 +1,5 @@
+"""The URL routes of the Crawler Manager's pages."""
+
 from django.urls import path
 
 from crawler_manager import views

@@ -1,3 +1,5 @@
+"""The Django app configuration of the Crawler Manager."""
+
 import os
 import sys
 
@@ -12,10 +14,12 @@ _SKIP_ADHOC_SCHEDULER_COMMANDS = {"migrate", "makemigrations", "test", "runsched
 
 
 class CrawlerManagerConfig(AppConfig):
+    """Configures the Crawler Manager app and checks the installed Plugins at startup."""
     default_auto_field = "django.db.models.BigAutoField"
     name = "crawler_manager"
 
     def ready(self) -> None:
+        """Checks the installed Plugins have no duplicate names and connects the Delivery signal receivers."""
         # Discover the installed Plugins up front, so two Plugins registering the same Spider or
         # Notificator name stops the Core from starting instead of surfacing mid-request.
         registry.installed()

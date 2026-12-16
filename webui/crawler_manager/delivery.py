@@ -33,6 +33,10 @@ CLAIM_TIMEOUT = timedelta(minutes=15)
 
 @dataclass(frozen=True)
 class DeliveryOutcome:
+    """
+    What delivering a Query's new Items left behind: `pending_count` Deliveries still pending, and
+    `errors`, which maps a Notification Profile's label to why its Deliveries are still pending.
+    """
     # Pending Deliveries left for the Query.
     pending_count: int
     # Notification Profile label -> why its Deliveries are still pending.

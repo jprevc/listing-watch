@@ -27,6 +27,7 @@ SYNC_JOB_ID = "sync-all-jobs"
 
 
 def run_query_job(query_id: int, *, trigger: str = CrawlRun.Trigger.SCHEDULED) -> None:
+    """Runs the active Query `query_id` as a Crawl Run started by `trigger`, or does nothing if it's inactive or deleted."""
     # Local import: avoids importing services (and its listing_watch dependency chain) at module
     # load time for processes that only need the scheduler machinery, not the run logic itself.
     from crawler_manager import services  # pylint: disable=import-outside-toplevel

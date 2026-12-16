@@ -83,8 +83,13 @@ line-length = 120
 line-length = 120
 
 [tool.ruff.lint]
-select = ["E", "W", "F", "I", "B", "UP", "SIM"]
+select = ["E", "W", "F", "I", "B", "UP", "SIM", "D1"]
 ignore = ["E501"]
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/**" = ["D1"]
+"**/migrations/**" = ["D1"]
+"**/__init__.py" = ["D104"]
 
 [tool.pytest.ini_options]
 addopts = "--cov=listing_watch --cov=listing_watch_notificators --cov-report=xml --cov-report=term"

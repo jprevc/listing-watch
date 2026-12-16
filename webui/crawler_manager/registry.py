@@ -12,6 +12,7 @@ from listing_watch import registry
 
 
 def available_spider_choices() -> list[tuple[str, str]]:
+    """Returns a (value, label) choice for each installed Spider."""
     return [(name, name) for name in registry.installed().spider_names()]
 
 
@@ -21,6 +22,7 @@ def spider_item_fields() -> dict[str, list[str]]:
 
 
 def available_notificator_choices() -> list[tuple[str, str]]:
+    """Returns a (value, label) choice for each installed Notificator."""
     return [(name, name) for name in registry.installed().notificator_names()]
 
 

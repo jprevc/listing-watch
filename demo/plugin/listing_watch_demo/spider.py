@@ -54,6 +54,7 @@ def _price_value(price: str) -> int | None:
 
 
 class DemoMarketSpider(Spider):
+    """The Spider for the Demo Market: returns its listings as Items, optionally only those at or below `max_price`."""
     name = "demo-market"
     item_fields = ("title", "url", "price", "location")
     config_fields = (
@@ -65,6 +66,7 @@ class DemoMarketSpider(Spider):
     )
 
     def run(self, max_pages: int | None = None, should_stop: Callable[[], bool] | None = None) -> list[SpiderItem]:
+        """Returns the Items from the Demo Market's pages, newest first, stopping early at `max_pages` or when `should_stop()` is true."""
         max_price = _price_value(self.config.get("max_price", ""))
         items: list[SpiderItem] = []
         page_url: str | None = self.url

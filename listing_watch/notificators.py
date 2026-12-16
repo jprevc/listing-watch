@@ -19,13 +19,14 @@ class Notificator(ABC):
     @property
     @abstractmethod
     def name(self) -> str:
-        pass
+        """Returns the name this Notificator is registered and chosen by."""
 
     # The settings this Notificator needs from the user. The Core renders them as the Notification
     # Profile form and stores the entered values in `configuration`, under each field's key.
     config_fields: Sequence[ConfigField] = ()
 
     def __init__(self, configuration: dict[str, str | bool]):
+        """Keeps the user's `configuration`: the values entered for each of `config_fields`."""
         self.configuration = configuration
 
     @abstractmethod

@@ -1,3 +1,5 @@
+"""The Spider base class that Spider Plugins subclass to crawl a site and return Items."""
+
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
@@ -22,6 +24,7 @@ GUARANTEED_ITEM_FIELDS = ("query", *REQUIRED_ITEM_FIELDS)
 
 
 class Spider(ABC):
+    """Base class of every Spider: crawls the URL of one Query and returns its Items from `run()`."""
     def __init__(self, query_name: str, url: str, *, config: Mapping[str, str] | None = None) -> None:
         """
         Constructs a spider. Spider has a "run" method, which will crawl the set query when invoked.

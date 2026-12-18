@@ -14,7 +14,7 @@ class Command(BaseCommand):
             "--sync-interval",
             type=int,
             default=60,
-            help="Seconds between reconciling scheduled jobs with the current set of active queries.",
+            help="Seconds between reconciling scheduled jobs with the current set of active queries (default: 60).",
         )
 
     def handle(self, *args, **options):

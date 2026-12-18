@@ -313,8 +313,8 @@ def test_a_failed_run_logs_a_warning_with_the_traceback_not_an_error(
 
     services.run_query(query)
 
-    records = [r for r in caplog.records if r.getMessage().startswith("Query run failed")]
-    assert [r.levelno for r in records] == [logging.WARNING]
+    records = [log_record for log_record in caplog.records if log_record.getMessage().startswith("Query run failed")]
+    assert [log_record.levelno for log_record in records] == [logging.WARNING]
     assert records[0].exc_info is not None
 
 
@@ -352,8 +352,8 @@ def test_a_query_becoming_failing_reports_one_error_grouped_by_spider_and_error_
 
     events = _CapturingTransport.events
     assert len(events) == 2  # one per Query that became Failing; the earlier WARNINGs are not events
-    assert {tuple(e["fingerprint"]) for e in events} == {("query-failing", "cars", "TimeoutError")}
-    assert all(e["tags"]["spider"] == "cars" and e["tags"]["error_class"] == "TimeoutError" for e in events)
+    assert {tuple(event["fingerprint"]) for event in events} == {("query-failing", "cars", "TimeoutError")}
+    assert all(event["tags"]["spider"] == "cars" and event["tags"]["error_class"] == "TimeoutError" for event in events)
     serialized = json.dumps(events)
     for personal in ("alice", "bob", "secret", "example.com", "slow site"):
         assert personal not in serialized

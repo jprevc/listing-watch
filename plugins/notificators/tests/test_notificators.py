@@ -201,7 +201,10 @@ def test_notificators_declare_their_config_fields(
     :param notificator: Notificator class under test.
     :param expected: (key, label, required, secret, default) of each declared Config Field, in order.
     """
-    declared = [(f.key, f.label, f.required, f.secret, f.default) for f in notificator.config_fields]
+    declared = [
+        (config_field.key, config_field.label, config_field.required, config_field.secret, config_field.default)
+        for config_field in notificator.config_fields
+    ]
     assert declared == expected
 
 

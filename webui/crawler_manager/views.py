@@ -73,7 +73,7 @@ def query_list(request):
     queries = list(_visible_queries(request).prefetch_related("notification_configs"))
 
     today_start = timezone.now().replace(hour=0, minute=0, second=0, microsecond=0)
-    is_scanning = any((latest := q.runs.first()) and latest.status in ("pending", "running") for q in queries)
+    is_scanning = any((latest := query.runs.first()) and latest.status in ("pending", "running") for query in queries)
     last_run = _visible_runs(request).exclude(started_at__isnull=True).order_by("-started_at").first()
 
     return render(
@@ -81,7 +81,7 @@ def query_list(request):
         "crawler_manager/query_list.html",
         {
             "queries": queries,
-            "active_count": sum(1 for q in queries if q.is_active),
+            "active_count": sum(1 for query in queries if query.is_active),
             "total_count": len(queries),
             "new_today_count": _visible_items(request).filter(first_seen_at__gte=today_start).count(),
             "is_scanning": is_scanning,
@@ -300,11 +300,11 @@ def profile_delete(request, pk):
     profile = get_object_or_404(_visible_profiles(request), pk=pk)
     try:
         profile.delete()
-    except ProtectedError as exc:
+    except ProtectedError as error:
         query_names = sorted(
             {
                 attachment.query.name
-                for attachment in exc.protected_objects
+                for attachment in error.protected_objects
                 if isinstance(attachment, QueryNotificationConfig)
             }
         )
@@ -341,8 +341,8 @@ def profile_test(request, pk):
             "Listing Watch test",
             f"This is a test notification from the '{profile.name}' notification profile.",
         )
-    except Exception as exc:  # pylint: disable=broad-except
-        messages.error(request, f"Test notification failed: {exc}")
+    except Exception as error:  # pylint: disable=broad-except
+        messages.error(request, f"Test notification failed: {error}")
     else:
         messages.success(request, f"Test notification sent via '{profile.name}' -- check your device.")
     return redirect("profile_list")

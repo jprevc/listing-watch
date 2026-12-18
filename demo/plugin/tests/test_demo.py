@@ -24,14 +24,14 @@ class FakeClock:
         return self.now
 
 
-@pytest.fixture(name="clock")
+@pytest.fixture(name="fake_clock")
 def clock_fixture() -> FakeClock:
     return FakeClock()
 
 
 @pytest.fixture(name="market")
-def market_fixture(clock: FakeClock) -> Market:
-    return Market(interval=60, initial=7, clock=clock)
+def market_fixture(fake_clock: FakeClock) -> Market:
+    return Market(interval=60, initial=7, time_source=fake_clock)
 
 
 @pytest.fixture(name="market_url")
@@ -48,11 +48,11 @@ def test_the_plugin_satisfies_the_plugin_interface() -> None:
     check_plugin("listing-watch-demo")
 
 
-def test_a_new_listing_is_posted_every_interval(market: Market, clock: FakeClock) -> None:
+def test_a_new_listing_is_posted_every_interval(market: Market, fake_clock: FakeClock) -> None:
     assert market.posted_count() == 7
-    clock.now += 59
+    fake_clock.now += 59
     assert market.posted_count() == 7
-    clock.now += 1
+    fake_clock.now += 1
     assert market.posted_count() == 8
     assert market.listing(9) is None
 
@@ -79,10 +79,10 @@ def test_the_spider_follows_every_page(market_url: str) -> None:
     assert all(item["title"] and item["price"].startswith("€") for item in items)
 
 
-def test_the_spider_finds_a_newly_posted_listing(market_url: str, clock: FakeClock) -> None:
+def test_the_spider_finds_a_newly_posted_listing(market_url: str, fake_clock: FakeClock) -> None:
     spider = DemoMarketSpider("Bikes", market_url)
     before = {item["url"] for item in spider.run()}
-    clock.now += 60
+    fake_clock.now += 60
 
     after = {item["url"] for item in spider.run()}
 

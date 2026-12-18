@@ -375,7 +375,7 @@ def test_query_create_get_preselects_default_profiles(admin_client: Client, djan
     response = admin_client.get(reverse("query_create"))
 
     formset = response.context["formset"]
-    preselected = [f.initial.get("profile") for f in formset.forms if f.initial.get("profile")]
+    preselected = [form.initial.get("profile") for form in formset.forms if form.initial.get("profile")]
     assert preselected == [default_profile.pk]
 
 
@@ -567,7 +567,7 @@ def test_existing_profile_saves_without_changing_its_config_keys(
     profile = NotificationProfile.objects.create(user=user, name="Mine", notificator_name="pigeon", config=config)
     form = admin_client.get(reverse("profile_edit", args=[profile.pk])).context["form"]
 
-    data = {f.name: f.value() for f in form if f.value() not in (None, False)}
+    data = {form.name: form.value() for form in form if form.value() not in (None, False)}
     response = admin_client.post(reverse("profile_edit", args=[profile.pk]), data)
 
     assert response.status_code == 302
@@ -684,7 +684,7 @@ def test_profile_options_json_only_lists_own_profiles(client: Client, django_use
     client.force_login(owner)
     response = client.get(reverse("profile_options"))
 
-    names = [p["name"] for p in response.json()["profiles"]]
+    names = [profile["name"] for profile in response.json()["profiles"]]
     assert names == ["Mine"]
 
 

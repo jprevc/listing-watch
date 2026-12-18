@@ -147,8 +147,8 @@ def run_query(
             new_items = _persist_and_diff(query, crawled_items, run)
             run.items_found_count = len(crawled_items)
             run.new_items_count = len(new_items)
-        except Exception as exc:  # pylint: disable=broad-except
-            crawl_error = exc
+        except Exception as error:  # pylint: disable=broad-except
+            crawl_error = error
             # One failure is usually the outside site, not our code: not an event. Becoming Failing is.
             logger.warning("Query run failed for %s", query, exc_info=True)
         stop_requested = should_stop()
@@ -159,8 +159,8 @@ def run_query(
         # that goes wrong here fails the finished crawl: Items not delivered stay pending.
         try:
             delivery = deliver(query, new_items)
-        except Exception as exc:  # pylint: disable=broad-except
-            delivery_error = exc
+        except Exception as error:  # pylint: disable=broad-except
+            delivery_error = error
             logger.exception("Delivery failed for %s", query)
 
     decide_run_outcome(

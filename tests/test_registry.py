@@ -144,7 +144,11 @@ def test_installed_core_registers_no_spiders_or_notificators(monkeypatch: pytest
     monkeypatch.setattr(
         registry,
         "installed_entry_points",
-        lambda: [ep for ep in importlib.metadata.entry_points() if ep.dist and ep.dist.name == "listing-watch"],
+        lambda: [
+            entry_point
+            for entry_point in importlib.metadata.entry_points()
+            if entry_point.dist and entry_point.dist.name == "listing-watch"
+        ],
     )
     plugins = registry.Registry.from_entry_points()
 

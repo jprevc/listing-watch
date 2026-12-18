@@ -35,7 +35,7 @@ class _ListingPageParser(HTMLParser):
             self.items.append({})
         elif tag == "a" and attributes.get("rel") == "next":
             self.next_href = attributes.get("href")
-        elif self.items and (field := next((c for c in classes if c in ("title", "location", "price")), None)):
+        elif self.items and (field := next((class_name for class_name in classes if class_name in ("title", "location", "price")), None)):
             self._field = field
             if field == "title":
                 self.items[-1]["url"] = attributes.get("href") or ""

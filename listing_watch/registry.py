@@ -91,13 +91,13 @@ class Registry:
     notificators: Mapping[str, type[Notificator]]
 
     @classmethod
-    def from_entry_points(cls, *, entry_points: Iterable[PluginEntryPoint] | None = None) -> Registry:
+    def from_entry_points(cls) -> Registry:
         """
-        Builds a registry from entry points (by default, every installed package's).
+        Builds a registry from every installed package's entry points.
 
         :raises DuplicatePluginNameError: If two entry points in one group share a name.
         """
-        eps = list(installed_entry_points() if entry_points is None else entry_points)
+        eps = list(installed_entry_points())
         return cls(
             spiders=_load_group(eps, SPIDERS_GROUP, "Spider"),
             notificators=_load_group(eps, NOTIFICATORS_GROUP, "Notificator"),

@@ -89,7 +89,7 @@ def check_plugin(plugin: str | Distribution | Iterable[PluginEntryPoint]) -> Non
     :raises PluginContractError: If the Plugin violates the interface, listing every violation.
     """
     violations: list[str] = []
-    plugin_entry_points = [ep for ep in _entry_points(plugin) if ep.group in _BASES]
+    plugin_entry_points = [entry_point for entry_point in _entry_points(plugin) if entry_point.group in _BASES]
     if not plugin_entry_points:
         violations.append(
             f"provides no Spiders or Notificators (no '{SPIDERS_GROUP}' or '{NOTIFICATORS_GROUP}' entry points)"
@@ -99,8 +99,8 @@ def check_plugin(plugin: str | Distribution | Iterable[PluginEntryPoint]) -> Non
         label = f"{base.__name__} entry point '{entry_point.name}' ({entry_point.value})"
         try:
             cls = entry_point.load()
-        except Exception as exc:  # pylint: disable=broad-exception-caught
-            violations.append(f"{label} failed to load: {exc!r}")
+        except Exception as error:  # pylint: disable=broad-exception-caught
+            violations.append(f"{label} failed to load: {error!r}")
             continue
         if not (isinstance(cls, type) and issubclass(cls, base)):
             violations.append(f"{label}: {cls!r} doesn't subclass {base.__name__}")

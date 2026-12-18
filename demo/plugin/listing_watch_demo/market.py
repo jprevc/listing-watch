@@ -66,17 +66,17 @@ class Market:
     """
 
     def __init__(
-        self, *, interval: float, initial: int = 6, start: float | None = None, clock: Callable[[], float] = time.time
+        self, *, interval: float, initial: int = 6, start: float | None = None, time_source: Callable[[], float] = time.time
     ) -> None:
-        """Starts the Market at `start` (default: now), reading time from `clock`."""
+        """Starts the Market at `start` (default: now), reading time from `time_source`."""
         self.interval = interval
         self.initial = initial
-        self.clock = clock
-        self.start = clock() if start is None else start
+        self.time_source = time_source
+        self.start = time_source() if start is None else start
 
     def posted_count(self) -> int:
         """Returns how many listings are posted so far."""
-        elapsed = max(0.0, self.clock() - self.start)
+        elapsed = max(0.0, self.time_source() - self.start)
         return self.initial + int(elapsed // self.interval)
 
     def listing(self, listing_id: int) -> Listing | None:
@@ -117,7 +117,7 @@ def _render(title: str, body: str) -> str:
 def render_page(market: Market, number: int, base_url: str) -> str:
     """Returns the HTML of page `number` of the listings, with links to `base_url`."""
     listings, has_next = market.page(number)
-    rows = "".join(
+    listing_rows = "".join(
         f"<article class='listing' data-id='{listing.id}'><div>"
         f"<a class='title' href='{base_url}/listing/{listing.id}'>{html.escape(listing.title)}</a>"
         f"<div class='location'>{html.escape(listing.location)}</div></div>"
@@ -129,7 +129,7 @@ def render_page(market: Market, number: int, base_url: str) -> str:
     return _render(
         "Demo Market",
         f"<h1>Demo Market</h1><p>A fake classifieds site. A new listing appears every "
-        f"{market.interval:g} seconds.</p>{rows or '<p>No listings.</p>'}<nav>{prev_link}{next_link}</nav>",
+        f"{market.interval:g} seconds.</p>{listing_rows or '<p>No listings.</p>'}<nav>{prev_link}{next_link}</nav>",
     )
 
 

@@ -124,7 +124,11 @@ def test_looking_up_a_missing_notificator_raises_not_installed() -> None:
 def test_installed_core_registers_no_spiders_or_notificators() -> None:
     # Spiders and Notificators come only from Plugins (e.g. `listing-watch-notificators`).
     plugins = registry.Registry.from_entry_points(
-        entry_points=(ep for ep in importlib.metadata.entry_points() if ep.dist and ep.dist.name == "listing-watch")
+        entry_points=(
+            entry_point
+            for entry_point in importlib.metadata.entry_points()
+            if entry_point.dist and entry_point.dist.name == "listing-watch"
+        )
     )
 
     assert plugins.spider_names() == []

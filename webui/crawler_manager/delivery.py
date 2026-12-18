@@ -83,9 +83,9 @@ def deliver(query: Query, new_items: list[FoundItem]) -> DeliveryOutcome:
             message = render_message(query.name, items, attachment.message_body_format)
             notificator = registry.installed().get_notificator(profile.notificator_name)(profile.config)
             notificator.send_text(f"{query.name} news", message)
-        except Exception as exc:  # pylint: disable=broad-except
+        except Exception as error:  # pylint: disable=broad-except
             logger.exception("Notification Profile %s failed to send %s's Items", profile, query)
-            errors[str(profile)] = str(exc)
+            errors[str(profile)] = str(error)
             claimed.update(claim=None, claimed_at=None)
             continue
         # By claim, not by status: the Profile has these Items even if a run expired them meanwhile.

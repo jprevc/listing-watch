@@ -202,7 +202,7 @@ def test_deleting_a_query_drops_its_pending_deliveries_but_keeps_the_delivered_o
     query.delete()
 
     # Once the Query is gone no run can send them, so the Deliveries themselves are what's left to check.
-    assert [(d.profile.name, d.status) for d in Delivery.objects.all()] == [("carrier", Delivery.Status.DELIVERED)]
+    assert [(delivery.profile.name, delivery.status) for delivery in Delivery.objects.all()] == [("carrier", Delivery.Status.DELIVERED)]
 
 
 def test_reports_an_unavailable_profile_as_skipped_even_with_nothing_pending(

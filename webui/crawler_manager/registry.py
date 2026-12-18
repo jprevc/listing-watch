@@ -30,8 +30,8 @@ def spider_unavailable_reason(spider_name: str) -> str:
     """Why a Query using this Spider is Unavailable (no installed Plugin provides it), or "" if it's installed."""
     try:
         registry.installed().get_spider(spider_name)
-    except registry.PluginNotInstalledError as exc:
-        return str(exc)
+    except registry.PluginNotInstalledError as error:
+        return str(error)
     return ""
 
 
@@ -42,6 +42,6 @@ def notificator_unavailable_reason(notificator_name: str) -> str:
     """
     try:
         registry.installed().get_notificator(notificator_name)
-    except registry.PluginNotInstalledError as exc:
-        return str(exc)
+    except registry.PluginNotInstalledError as error:
+        return str(error)
     return ""

@@ -69,12 +69,12 @@ class EmailNotificator(Notificator):
 
             smtp.login(user=self._email_user, password=self._email_password)
 
-            msg = f"Subject: {subject}\n\n{message}"
+            email_text = f"Subject: {subject}\n\n{message}"
 
             smtp.sendmail(
                 self._email_user,
                 self.recipients,
-                msg.encode("utf8"),
+                email_text.encode("utf8"),
             )
 
 

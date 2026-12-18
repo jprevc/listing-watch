@@ -40,7 +40,7 @@ def _attach(query: Query, name: str, notificator_name: str = "pigeon") -> Notifi
     return profile
 
 
-def _run(
+def _record_run(
     query: Query,
     status: CrawlRun.Status,
     error_message: str = "",
@@ -63,7 +63,7 @@ def _run(
 
 
 def _fail(query: Query, error_message: str = "", trigger: CrawlRun.Trigger = CrawlRun.Trigger.SCHEDULED) -> CrawlRun:
-    run = _run(query, CrawlRun.Status.FAILED, error_message, trigger)
+    run = _record_run(query, CrawlRun.Status.FAILED, error_message, trigger)
     update_failing(query, run)
     return run
 
@@ -88,7 +88,7 @@ def test_alerts_each_attached_profile_once_on_the_third_failed_run_in_a_row(
 
 
 def _succeed(query: Query, trigger: CrawlRun.Trigger = CrawlRun.Trigger.SCHEDULED) -> CrawlRun:
-    run = _run(query, CrawlRun.Status.SUCCESS, trigger=trigger)
+    run = _record_run(query, CrawlRun.Status.SUCCESS, trigger=trigger)
     update_failing(query, run)
     return run
 
@@ -163,9 +163,9 @@ def test_a_successful_run_while_not_failing_sends_nothing(query: Query, sent: li
 def test_cancelled_runs_neither_count_toward_nor_break_the_streak(query: Query, sent: list[tuple[str, str]]) -> None:
     _attach(query, "carrier")
     first = _fail(query)
-    update_failing(query, _run(query, CrawlRun.Status.CANCELLED))
+    update_failing(query, _record_run(query, CrawlRun.Status.CANCELLED))
     _fail(query)
-    update_failing(query, _run(query, CrawlRun.Status.CANCELLED))
+    update_failing(query, _record_run(query, CrawlRun.Status.CANCELLED))
 
     assert sent == []
 
@@ -183,7 +183,7 @@ def test_a_cancelled_run_while_failing_does_not_clear_it(query: Query, sent: lis
     _fail(query)
     sent.clear()
 
-    update_failing(query, _run(query, CrawlRun.Status.CANCELLED))
+    update_failing(query, _record_run(query, CrawlRun.Status.CANCELLED))
 
     assert sent == []
     query.refresh_from_db()
@@ -193,8 +193,8 @@ def test_a_cancelled_run_while_failing_does_not_clear_it(query: Query, sent: lis
 def test_unfinished_runs_do_not_count(query: Query, sent: list[tuple[str, str]]) -> None:
     _attach(query, "carrier")
     _fail(query)
-    _run(query, CrawlRun.Status.RUNNING)
-    _run(query, CrawlRun.Status.PENDING)
+    _record_run(query, CrawlRun.Status.RUNNING)
+    _record_run(query, CrawlRun.Status.PENDING)
 
     _fail(query)
 
@@ -219,9 +219,9 @@ def test_a_query_already_failing_before_tracking_is_alerted_on_its_next_failed_r
 ) -> None:
     _attach(query, "carrier")
     _succeed(query)
-    first = _run(query, CrawlRun.Status.FAILED)
+    first = _record_run(query, CrawlRun.Status.FAILED)
     for _ in range(3):
-        _run(query, CrawlRun.Status.FAILED)
+        _record_run(query, CrawlRun.Status.FAILED)
 
     _fail(query)
 
@@ -307,7 +307,7 @@ def test_overlapping_runs_that_both_reach_the_threshold_alert_once(query: Query,
     _fail(query)
     # Each run holds the Query as it was when the run started, before either finished.
     mine, theirs = Query.objects.get(pk=query.pk), Query.objects.get(pk=query.pk)
-    my_run, their_run = _run(query, CrawlRun.Status.FAILED), _run(query, CrawlRun.Status.FAILED)
+    my_run, their_run = _record_run(query, CrawlRun.Status.FAILED), _record_run(query, CrawlRun.Status.FAILED)
 
     update_failing(mine, my_run)
     update_failing(theirs, their_run)
@@ -324,8 +324,8 @@ def test_overlapping_successful_runs_while_failing_send_one_working_again_messag
     sent.clear()
     mine, theirs = Query.objects.get(pk=query.pk), Query.objects.get(pk=query.pk)
     for _ in range(2):
-        update_failing(query, _run(query, CrawlRun.Status.SUCCESS))
-    my_run, their_run = _run(query, CrawlRun.Status.SUCCESS), _run(query, CrawlRun.Status.SUCCESS)
+        update_failing(query, _record_run(query, CrawlRun.Status.SUCCESS))
+    my_run, their_run = _record_run(query, CrawlRun.Status.SUCCESS), _record_run(query, CrawlRun.Status.SUCCESS)
 
     update_failing(mine, my_run)
     update_failing(theirs, their_run)
@@ -339,7 +339,7 @@ def test_runs_count_in_the_order_they_finished_not_the_order_they_started(
     monkeypatch.setattr("crawler_manager.failing.FAILING_WINDOW_MIN_RUNS", 99)  # only the consecutive rule
     _attach(query, "carrier")
     # A long scheduled run starts first, three short manual runs fail while it crawls, then it succeeds.
-    long_run = _run(query, CrawlRun.Status.RUNNING)
+    long_run = _record_run(query, CrawlRun.Status.RUNNING)
     for _ in range(3):
         _fail(query, trigger=CrawlRun.Trigger.MANUAL)
     long_run.status, long_run.finished_at = CrawlRun.Status.SUCCESS, START + timedelta(hours=5)

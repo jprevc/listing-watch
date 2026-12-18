@@ -57,7 +57,7 @@ def test_only_errors_become_events_and_options_come_from_the_environment(
     logger.warning("just a warning")
     logger.error("an error")
     sentry_sdk.flush()
-    assert [e["message"] if "message" in e else e["logentry"]["message"] for e in events] == ["an error"]
+    assert [event["message"] if "message" in event else event["logentry"]["message"] for event in events] == ["an error"]
     options = sentry_sdk.get_client().options
     assert options["environment"] == "production"
     assert options["send_default_pii"] is False

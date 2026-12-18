@@ -170,17 +170,17 @@ def make_handler(market: Market, base_url: str) -> type[BaseHTTPRequestHandler]:
 def main() -> None:
     """Parses the command line and serves the Demo Market until interrupted."""
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n", maxsplit=1)[0].strip())
-    parser.add_argument("--port", type=int, default=8001)
+    parser.add_argument("--port", type=int, default=8001, help="TCP port to serve on (default: 8001).")
     parser.add_argument(
         "--interval",
         type=float,
         default=float(os.environ.get("DEMO_MARKET_INTERVAL", "120")),
-        help="Seconds between new listings.",
+        help="Seconds between new listings (default: $DEMO_MARKET_INTERVAL, else 120).",
     )
     parser.add_argument(
         "--base-url",
         default=os.environ.get("DEMO_MARKET_BASE_URL", "http://localhost:8001"),
-        help="Where a browser reaches this site; listing links point here.",
+        help="Where a browser reaches this site; listing links point here (default: $DEMO_MARKET_BASE_URL, else http://localhost:8001).",
     )
     args = parser.parse_args()
     market = Market(interval=args.interval)
